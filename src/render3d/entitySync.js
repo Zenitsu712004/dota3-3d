@@ -553,7 +553,8 @@ function syncBuildingsMeshes(nowSec) {
       mesh = group;
     }
 
-    mesh.visible = b.hp > 0;
+        const myTeam = hero.team || 'radiant';
+    mesh.visible = b.hp > 0 && (b.team === myTeam || isVisibleToTeam(myTeam, b.x, b.y));
     if (mesh.visible) {
       update3DHpBar(mesh.userData.hpBar, b.hp, b.maxHp);
       if (mesh.userData.crystal) mesh.userData.crystal.rotation.y = nowSec * 1.8;

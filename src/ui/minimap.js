@@ -1,10 +1,14 @@
 import { WORLD, CAM_PAD, HG_ZONES, LANES, JUNGLE_CAMPS, BOSS_PIT } from '../core/config.js';
 import { state, hero, boss, buildings, entities } from '../core/state.js';
-import { clamp, isVisibleToTeam } from '../systems/movement.js';
+import { clamp, isVisibleToTeam, getUnitVisionRadius } from '../systems/movement.js';
 import { actionMove } from '../core/actions.js';
 
 const mini = document.getElementById('minimap');
 const mctx = mini ? mini.getContext('2d') : null;
+const miniFog = document.createElement('canvas');
+miniFog.width = 128;
+miniFog.height = 128;
+const mfctx = miniFog.getContext('2d');
 let isMinimapDragging = false;
 
 export function initMinimap() {
@@ -136,6 +140,32 @@ export function drawMinimap() {
   });
 
   mctx.strokeStyle = '#facc15';
+    // Отрисовка тумана войны на миникарте
+  const fs = miniFog.width / WORLD;
+  mfctx.globalCompositeOperation = 'source-over';
+  mfctx.clearRect(0, 0, miniFog.width, miniFog.height);
+  mfctx.fillStyle = 'rgba(2, 6, 14, 0.72)';
+  mfctx.fillRect(0, 0, miniFog.width, miniFog.height);
+  mfctx.globalCompositeOperation = 'destination-out';
+
+  const punchMiniVision = (wx, wy, wr) => {
+    mfctx.beginPath();
+    mfctx.arc(wx * fs, wy * fs, wr * fs, 0, Math.PI * 2);
+    mfctx.fill();
+  };
+
+  heroesList.forEach(h => {
+    if (h.team === myTeam && h.deadTimer <= 0) punchMiniVision(h.x, h.y, getUnitVisionRadius(h));
+  });
+  buildings.forEach(b => {
+    if (b.team === myTeam && b.hp > 0) punchMiniVision(b.x, b.y, 560);
+  });
+  entities.creeps.forEach(c => {
+    if (c.team === myTeam && c.hp > 0) punchMiniVision(c.x, c.y, 380);
+  });
+  mfctx.globalCompositeOperation = 'source-over';
+  mctx.drawImage(miniFog, 0, 0, MW, MH);
+
   mctx.lineWidth = 1.5;
   mctx.strokeRect(
     clamp(state.camX, 0, WORLD) * s,
