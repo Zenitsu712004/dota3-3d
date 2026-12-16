@@ -83,7 +83,7 @@
       <div class="dota-profile-pill">
         <span class="pill-avatar">👤</span>
         <div class="pill-info">
-          <div class="pill-name">Игрок <span class="dota-plus">DOTA+</span></div>
+          <div class="pill-name"><span id="profile-pill-name">Игрок</span> <span class="dota-plus" id="net-status-pill">ОФЛАЙН</span></div>
           <div class="pill-mmr">🛡️ 2500 MMR</div>
         </div>
       </div>
@@ -94,14 +94,92 @@
   <!-- ВКЛАДКА 1: ГЛАВНАЯ -->
   <div id="tab-view-home" class="menu-tab-content active">
     <div class="home-stage">
-      <div class="dota-box home-side">
-        <div class="dota-box-title">ЛОББИ МАТЧА (<span id="lobby-player-count">1</span>/6)</div>
-        <div class="party-row" id="lobby-slots-row"></div>
-        <div style="font-size:11px; color:#94a3b8; margin-top:8px;">Минимум для старта: <b>2 игрока</b> (макс. 6)</div>
-        <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#facc15; margin-top:8px; cursor:pointer;">
-          <input type="checkbox" id="test-solo-mode" checked />
-          Тест-режим (разрешить старт 1 игроку)
-        </label>
+      <div class="dota-box home-side online-lobby-box">
+        <div class="lobby-header-row">
+          <div class="dota-box-title" style="margin-bottom:0;">🌐 ОНЛАЙН ЛОББИ</div>
+          <span id="net-status-badge" class="net-badge offline">ОФЛАЙН</span>
+        </div>
+
+        <div class="lobby-name-row">
+          <input id="player-name-input" type="text" maxlength="18" placeholder="Ваш никнейм..." />
+          <button id="btn-reconnect" class="mini-btn" title="Подключиться к серверу">↻</button>
+        </div>
+
+        <div id="lobby-error-msg" class="lobby-error-msg" style="display:none;"></div>
+
+        <!-- Режим поиска / создания комнаты -->
+        <div id="lobby-browser-view">
+          <div class="lobby-actions-row">
+            <button id="btn-create-room" class="lobby-btn primary">+ Создать комнату</button>
+          </div>
+          <div class="lobby-join-row">
+            <input id="join-code-input" type="text" maxlength="6" placeholder="Код (напр. A7K2P)" />
+            <button id="btn-join-room" class="lobby-btn">Войти</button>
+          </div>
+
+          <div class="rooms-list-header">
+            <span>ОТКРЫТЫЕ КОМНАТЫ</span>
+            <button id="btn-refresh-rooms" class="mini-btn" title="Обновить список">↻</button>
+          </div>
+          <div id="rooms-list" class="rooms-list">
+            <div class="rooms-empty">Нет активных комнат — создайте свою!</div>
+          </div>
+
+          <div class="offline-box">
+            <div style="font-size:11px; color:#94a3b8; margin-bottom:6px;">Или быстрый тест без сети:</div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select id="offline-bot-count" class="lobby-select" style="flex:1;">
+                <option value="1">1 на 1 (с ботом)</option>
+                <option value="3">2 на 2 (с ботами)</option>
+                <option value="5">3 на 3 (с ботами)</option>
+              </select>
+              <button id="btn-play-offline" class="lobby-btn secondary">Соло</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Режим внутри комнаты -->
+        <div id="lobby-room-view" style="display:none;">
+          <div class="room-top-bar">
+            <div>
+              <div style="font-size:10px; color:#94a3b8;">КОД КОМНАТЫ</div>
+              <div class="room-code-text" id="room-code-display">-----</div>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button id="btn-copy-room-code" class="mini-btn" title="Скопировать код">📋</button>
+              <button id="btn-leave-room" class="mini-btn danger" title="Покинуть комнату">✕</button>
+            </div>
+          </div>
+
+          <div class="room-teams-grid">
+            <div class="room-team-col radiant">
+              <div class="room-team-title">🌿 СВЕТ</div>
+              <div id="room-team-radiant" class="room-team-slots"></div>
+            </div>
+            <div class="room-team-col dire">
+              <div class="room-team-title">🔥 ТЬМА</div>
+              <div id="room-team-dire" class="room-team-slots"></div>
+            </div>
+          </div>
+
+          <div class="lobby-actions-row" style="margin-top:8px;">
+            <button id="btn-switch-team" class="lobby-btn">⇄ Сменить команду</button>
+            <button id="btn-toggle-ready" class="lobby-btn ready">✓ Готов</button>
+          </div>
+
+          <div id="room-bot-mode-wrap" style="margin-top:6px;">
+            <select id="room-bot-mode" class="lobby-select">
+              <option value="fill_enemy">Боты: авто-баланс (если пустая сторона)</option>
+              <option value="full_3v3">Боты: заполнить все слоты до 3 на 3</option>
+              <option value="none">Без ботов (только живые игроки)</option>
+            </select>
+          </div>
+
+          <div class="lobby-room-chat">
+            <div id="lobby-room-chat-log" class="lobby-room-chat-log"></div>
+            <input id="lobby-room-chat-input" type="text" maxlength="120" placeholder="Чат комнаты (Enter)..." />
+          </div>
+        </div>
       </div>
 
       <div class="hero-showcase-center" style="justify-content: flex-end; min-height: 58vh; pointer-events: none;">
@@ -246,7 +324,20 @@
   <div class="top-side dire-score" id="score-dire">0</div>
 </div>
 
-<div id="kda-box">K/D: <span id="kda">0 / 0</span></div>
+<div id="kda-box">K/D: <span id="kda">0 / 0</span> <span id="hud-ping" style="color:#4ade80; margin-left:6px; font-size:11px;"></span> <span style="color:#94a3b8; font-size:10px; margin-left:4px;">[TAB]</span></div>
+
+<div id="kill-feed"></div>
+
+<!-- Таблица счёта (TAB) -->
+<div id="scoreboard-modal" class="dota-modal-overlay" style="display:none;">
+  <div class="dota-box scoreboard-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #30363d; padding-bottom:8px; margin-bottom:10px;">
+      <h3 style="color:#facc15; font-size:15px;">📊 ТАБЛИЦА МАТЧА <span id="sb-clock" style="color:#94a3b8; font-size:12px; margin-left:8px;">00:00</span></h3>
+      <span style="font-size:11px; color:#64748b;">TAB — закрыть</span>
+    </div>
+    <div id="scoreboard-body"></div>
+  </div>
+</div>
 
 <!-- Игровой чат -->
 <div id="dota-chat">
@@ -265,6 +356,7 @@
   <div id="center-panel">
     <div id="portrait-wrap">
       <div id="portrait">🥟</div>
+      <div id="dead-timer-badge" style="display:none;">0</div>
       <div id="lvl-badge">1</div>
       <div id="hero-stats">
         <button id="lvlup-stat-btn" style="display:none; background:#ca8a04; color:#000; border:none; border-radius:4px; font-weight:bold; font-size:10px; padding:2px 5px; cursor:pointer; margin-top:3px;">+2 СТАТЫ (1)</button>
@@ -360,7 +452,11 @@
 <!-- Конец игры -->
 <div id="overlay">
   <h1 id="end-text">ПОБЕДА СВЕТА!</h1>
-  <button id="btn-restart-game">Новая игра</button>
+  <div id="end-subtext" style="color:#cbd5e1; font-size:14px; margin-bottom:16px;"></div>
+  <div style="display:flex; gap:12px;">
+    <button id="btn-return-lobby" style="display:none; background:#16a34a; border:1px solid #4ade80; color:#fff; padding:10px 20px; border-radius:6px; font-weight:bold; cursor:pointer;">Вернуться в лобби</button>
+    <button id="btn-restart-game">Главное меню</button>
+  </div>
 </div>
 
 <!-- Скрипты -->
