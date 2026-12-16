@@ -1,6 +1,6 @@
 import { WORLD } from '../core/config.js';
-import { hero, buildings, entities } from '../core/state.js';
-import { clamp, isInForest, getHeroVisionRadius } from '../systems/movement.js';
+import { state, hero, buildings, entities } from '../core/state.js';
+import { clamp, isInForest, getUnitVisionRadius } from '../systems/movement.js';
 
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1016);
@@ -68,6 +68,7 @@ scene.add(fogPlane);
 export function updateFogOfWar() {
   const size = fogCanvas.width;
   const scale = size / WORLD;
+  const myTeam = hero.team || 'radiant';
   const inForest = isInForest(hero.x, hero.y);
 
   fogCtx.globalCompositeOperation = 'source-over';
@@ -77,11 +78,11 @@ export function updateFogOfWar() {
 
   fogCtx.globalCompositeOperation = 'destination-out';
 
-  const drawVisionCircle = (wx, wy, worldRadius) => {
+  const drawVisionCircle = (wx, wy, worldRadius, unitInForest = false) => {
     const cx = wx * scale;
     const cy = wy * scale;
     const r = worldRadius * scale;
-    const innerR = inForest ? r * 0.45 : r * 0.65;
+    const innerR = unitInForest ? r * 0.45 : r * 0.65;
     const grad = fogCtx.createRadialGradient(cx, cy, innerR, cx, cy, r);
     grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
     grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -91,12 +92,18 @@ export function updateFogOfWar() {
     fogCtx.fill();
   };
 
-  if (hero.deadTimer <= 0) drawVisionCircle(hero.x, hero.y, getHeroVisionRadius());
+  const heroesList = state.heroes && state.heroes.length > 0 ? state.heroes : [hero];
+  heroesList.forEach(h => {
+    if (h.team === myTeam && h.deadTimer <= 0) {
+      drawVisionCircle(h.x, h.y, getUnitVisionRadius(h), isInForest(h.x, h.y));
+    }
+  });
+
   buildings.forEach(b => {
-    if (b.team === 'radiant' && b.hp > 0) drawVisionCircle(b.x, b.y, 480);
+    if (b.team === myTeam && b.hp > 0) drawVisionCircle(b.x, b.y, 480);
   });
   entities.creeps.forEach(c => {
-    if (c.team === 'radiant' && c.hp > 0) drawVisionCircle(c.x, c.y, 320);
+    if (c.team === myTeam && c.hp > 0) drawVisionCircle(c.x, c.y, 320);
   });
 
   fogCtx.globalCompositeOperation = 'source-over';

@@ -1,0 +1,14 @@
+{
+  "name": "dota3-3d",
+  "version": "1.0.0",
+  "description": "DOTA 3: 3D Edition — multiplayer 3D MOBA in browser",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
