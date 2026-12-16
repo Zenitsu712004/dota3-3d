@@ -1,5 +1,5 @@
 import { WORLD, HG_ZONES, RAMPS, TREES, BOSS_PIT } from '../core/config.js';
-import { hero, buildings, entities } from '../core/state.js';
+import { state, hero, buildings, entities } from '../core/state.js';
 
 export function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -70,28 +70,41 @@ export function isInForest(x, y) {
   return false;
 }
 
-export function getHeroVisionRadius() {
-  return isInForest(hero.x, hero.y) ? 310 : 620;
+export function getUnitVisionRadius(unit) {
+  return isInForest(unit.x, unit.y) ? 310 : 620;
 }
 
-export function isVisibleToRadiant(x, y) {
-  // Внутри логова Рошана видимость есть только если герой сам зашёл в пещеру
-  const targetInPit = Math.hypot(x - BOSS_PIT.x, y - BOSS_PIT.y) <= BOSS_PIT.r;
-  const heroInPit = Math.hypot(hero.x - BOSS_PIT.x, hero.y - BOSS_PIT.y) <= BOSS_PIT.r;
-  if (targetInPit && !heroInPit) return false;
+export function getHeroVisionRadius() {
+  return getUnitVisionRadius(hero);
+}
 
-  if (hero.deadTimer <= 0 && Math.hypot(hero.x - x, hero.y - y) <= getHeroVisionRadius()) {
-    return true;
+export function isVisibleToTeam(team, x, y, heroesList = state.heroes, buildingsList = buildings, creepsList = entities.creeps) {
+  const list = heroesList && heroesList.length > 0 ? heroesList : [hero];
+
+  // Внутри логова Царя-Пельменя видимость есть только если союзный герой сам зашёл в пещеру
+  const targetInPit = Math.hypot(x - BOSS_PIT.x, y - BOSS_PIT.y) <= BOSS_PIT.r;
+  if (targetInPit) {
+    return list.some(h => h.team === team && h.deadTimer <= 0 && Math.hypot(h.x - BOSS_PIT.x, h.y - BOSS_PIT.y) <= BOSS_PIT.r);
   }
-  for (const b of buildings) {
-    if (b.team === 'radiant' && b.hp > 0 && Math.hypot(b.x - x, b.y - y) <= 560) {
+
+  for (const h of list) {
+    if (h.team === team && h.deadTimer <= 0 && Math.hypot(h.x - x, h.y - y) <= getUnitVisionRadius(h)) {
       return true;
     }
   }
-  for (const c of entities.creeps) {
-    if (c.team === 'radiant' && c.hp > 0 && Math.hypot(c.x - x, c.y - y) <= 380) {
+  for (const b of buildingsList) {
+    if (b.team === team && b.hp > 0 && Math.hypot(b.x - x, b.y - y) <= 560) {
+      return true;
+    }
+  }
+  for (const c of creepsList) {
+    if (c.team === team && c.hp > 0 && Math.hypot(c.x - x, c.y - y) <= 380) {
       return true;
     }
   }
   return false;
+}
+
+export function isVisibleToRadiant(x, y) {
+  return isVisibleToTeam(hero.team || 'radiant', x, y);
 }

@@ -2,13 +2,11 @@ import { state } from '../core/state.js';
 import { events } from '../core/eventBus.js';
 import { ITEMS } from '../data/items.js';
 import {
-  buyItem,
-  sellItem,
-  useItem,
   canAffordItem,
   nearSecretShop,
   itemRequiresSecretShop
 } from '../systems/shop.js';
+import { actionBuyItem, actionSellItem, actionUseItem } from '../core/actions.js';
 
 let selectedShopItemId = null;
 let quickBuyId = null;
@@ -32,11 +30,11 @@ export function initShopUI() {
   document.querySelectorAll('.inv-slot').forEach(slot => {
     const idx = Number(slot.dataset.slot);
     slot.addEventListener('click', () => {
-      if (!Number.isNaN(idx)) useItem(idx);
+      if (!Number.isNaN(idx)) actionUseItem(idx);
     });
     slot.addEventListener('contextmenu', e => {
       e.preventDefault();
-      if (!Number.isNaN(idx)) sellItem(idx);
+      if (!Number.isNaN(idx)) actionSellItem(idx);
     });
   });
 
@@ -181,7 +179,7 @@ function renderSelectedShopItem(id, panel) {
 
   panel.querySelector('#btn-buy-selected')?.addEventListener('click', e => {
     e.stopPropagation();
-    buyItem(item.id);
+    actionBuyItem(item.id);
   });
 
   panel.querySelectorAll('[data-req-id]').forEach(el => {
@@ -240,5 +238,5 @@ export function setQuickBuy(id) {
 }
 
 export function quickBuySelected() {
-  if (quickBuyId) buyItem(quickBuyId);
+  if (quickBuyId) actionBuyItem(quickBuyId);
 }
