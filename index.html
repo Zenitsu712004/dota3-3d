@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>DOTA 3: 3D Edition</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Чат над нижней панелью (справа от миникарты) */
+    #dota-chat {
+      position: fixed;
+      left: 245px;
+      bottom: 145px;
+      width: 340px;
+      z-index: 50;
+      pointer-events: none;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+    }
+    #chat-messages {
+      max-height: 130px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      background: linear-gradient(180deg, rgba(10, 15, 25, 0.15) 0%, rgba(10, 15, 25, 0.65) 100%);
+      border-radius: 6px;
+      text-shadow: 1px 1px 2px #000;
+    }
+    #chat-input {
+      pointer-events: auto;
+      display: none;
+      width: 100%;
+      margin-top: 6px;
+      padding: 7px 10px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #eab308;
+      border-radius: 5px;
+      color: #f8fafc;
+      font-size: 13px;
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    /* Улучшения центральной панели под Dota 2 и 5 способностей */
+    #hud-hero-name {
+      font-size: 11px;
+      font-weight: bold;
+      color: #facc15;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+      white-space: nowrap;
+    }
+    #skills-row {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+    }
+    .skill-slot.ult-slot {
+      border-color: #d97706 !important;
+      box-shadow: 0 0 8px rgba(217, 119, 6, 0.35);
+    }
+  </style>
+</head>
+<body>
+
+<!-- 3D-сцена -->
+<canvas id="game"></canvas>
+
+<!-- Главное меню Dota 3 -->
+<div id="main-menu">
+  <!-- Верхняя панель навигации -->
+  <div class="dota-top-nav">
+    <div class="dota-nav-left">
+      <div class="dota-brand">⚔️ DOTA <span>3</span></div>
+      <div class="dota-tabs">
+        <span class="dota-tab active" id="nav-home" data-tab="home">ГЛАВНАЯ</span>
+        <span class="dota-tab" id="nav-heroes" data-tab="heroes">ГЕРОИ (21)</span>
+        <span class="dota-tab" id="nav-shop" data-tab="shop">ЛАВКА</span>
+      </div>
+    </div>
+    <div class="dota-nav-right">
+      <div class="dota-shards">💎 1,250</div>
+      <div class="dota-profile-pill">
+        <span class="pill-avatar">👤</span>
+        <div class="pill-info">
+          <div class="pill-name">Игрок <span class="dota-plus">DOTA+</span></div>
+          <div class="pill-mmr">🛡️ 2500 MMR</div>
+        </div>
+      </div>
+      <button class="hud-gear-btn" data-action="settings" title="Настройки">⚙️</button>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 1: ГЛАВНАЯ -->
+  <div id="tab-view-home" class="menu-tab-content active">
+    <div class="home-stage">
+      <div class="dota-box home-side">
+        <div class="dota-box-title">ЛОББИ МАТЧА (<span id="lobby-player-count">1</span>/6)</div>
+        <div class="party-row" id="lobby-slots-row"></div>
+        <div style="font-size:11px; color:#94a3b8; margin-top:8px;">Минимум для старта: <b>2 игрока</b> (макс. 6)</div>
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#facc15; margin-top:8px; cursor:pointer;">
+          <input type="checkbox" id="test-solo-mode" checked />
+          Тест-режим (разрешить старт 1 игроку)
+        </label>
+      </div>
+
+      <div class="hero-showcase-center" style="justify-content: flex-end; min-height: 58vh; pointer-events: none;">
+        <div class="showcase-badge" id="showcase-attr">🔴 СИЛА • ТАНК / ИНИЦИАТОР</div>
+        <h1 class="showcase-name" id="showcase-name">КАЧОК-ПЕЛЬМЕНЬ</h1>
+        <div class="showcase-stats" id="showcase-stats">❤️ 700 &nbsp;|&nbsp; 💧 280 &nbsp;|&nbsp; ⚔️ 62 &nbsp;|&nbsp; 🛡️ 5 &nbsp;|&nbsp; 👟 165</div>
+      </div>
+
+      <div class="dota-box home-side news-highlight">
+        <div class="news-badge">ПАТЧ 7.38d • 3D EDITION</div>
+        <h4>Прокачка и крафт</h4>
+        <p>Добавлены очки прокачки <b>«+ к характеристикам»</b> при повышении уровня и категоризированная сетка предметов в Лавке.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 2: ГЕРОИ (21) -->
+  <div id="tab-view-heroes" class="menu-tab-content">
+    <div class="heroes-columns" style="width:100%;">
+      <div class="attr-column">
+        <div class="attr-header str">🔴 СИЛА (7)</div>
+        <div class="attr-grid" id="grid-str"></div>
+      </div>
+      <div class="attr-column">
+        <div class="attr-header agi">🟢 ЛОВКОСТЬ (7)</div>
+        <div class="attr-grid" id="grid-agi"></div>
+      </div>
+      <div class="attr-column">
+        <div class="attr-header int">🔵 ИНТЕЛЛЕКТ (7)</div>
+        <div class="attr-grid" id="grid-int"></div>
+      </div>
+    </div>
+
+    <!-- Модальное окно досье героя -->
+    <div id="hero-detail-modal" class="dota-modal-overlay" style="display:none;">
+      <div class="hero-detail-card dota-box">
+        <div class="detail-header">
+          <div class="detail-avatar" id="det-icon">🥟</div>
+          <div style="flex:1;">
+            <div id="det-attr" style="font-size:11px; font-weight:800; color:#facc15;">🔴 СИЛА • ТАНК</div>
+            <h2 id="det-name" style="font-size:26px; margin:2px 0;">Качок-Пельмень</h2>
+            <p id="det-bio" style="font-size:13px; color:#cbd5e1; line-height:1.4;"></p>
+          </div>
+          <button class="modal-close-x" id="btn-close-hero-detail">✕</button>
+        </div>
+
+        <div class="detail-stats-bar" id="det-stats"></div>
+
+        <div class="dota-box-title" style="margin-top:14px;">СПОСОБНОСТИ ГЕРОЯ (Q W E D R)</div>
+        <div class="detail-skills-grid" id="det-skills"></div>
+
+        <div style="display:flex; gap:12px; margin-top:18px;">
+          <button class="select-for-match-btn" id="btn-confirm-hero" style="margin-top:0;">✅ ВЫБРАТЬ ЭТОГО ГЕРОЯ</button>
+          <button class="change-hero-link" id="btn-back-hero-grid" style="margin-top:0; padding:10px 18px;">Назад к сетке</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 3: ЛАВКА -->
+  <div id="tab-view-shop" class="menu-tab-content">
+    <div class="dota-shop-grid-layout">
+      <div class="shop-columns-wrapper">
+        <div class="shop-cat-col">
+          <div class="shop-cat-title">⚔️ ОРУЖИЕ</div>
+          <div class="shop-cat-items" id="cat-weapon"></div>
+        </div>
+        <div class="shop-cat-col">
+          <div class="shop-cat-title">🛡️ БРОНЯ И ЗАЩИТА</div>
+          <div class="shop-cat-items" id="cat-armor"></div>
+        </div>
+        <div class="shop-cat-col">
+          <div class="shop-cat-title">🔮 МАГИЯ И МАНА</div>
+          <div class="shop-cat-items" id="cat-magic"></div>
+        </div>
+        <div class="shop-cat-col">
+          <div class="shop-cat-title">👑 АРТЕФАКТЫ</div>
+          <div class="shop-cat-items" id="cat-artifact"></div>
+        </div>
+      </div>
+
+      <div class="craft-tree-panel dota-box" id="craft-tree-panel">
+        <div class="dota-box-title">ИНФОРМАЦИЯ О ПРЕДМЕТЕ И СБОРКЕ</div>
+        <div id="craft-details"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Нижняя панель меню -->
+  <div class="dota-bottom-bar">
+    <div class="dota-lobby-chat">
+      <div class="lobby-chat-log" id="menu-status-line">[Система] Выбран герой: Качок-Пельмень. Готов к бою!</div>
+      <div class="lobby-chat-hint" id="lobby-req-hint">Игроков в лобби: 1/6 (Тест-режим активен)</div>
+    </div>
+    <div class="menu-footer">
+      <button id="play-btn">
+        <span class="play-main-text">ИГРАТЬ В ДОТУ 3</span>
+        <span class="play-sub-text" id="play-sub-label">НАЙТИ МАТЧ • 1/6 (ТЕСТ)</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно Настроек -->
+<div id="settings-modal" class="dota-modal-overlay" style="display:none;">
+  <div class="dota-box" style="width:360px; padding:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #30363d; padding-bottom:10px; margin-bottom:14px;">
+      <h3 style="color:#facc15;">⚙️ НАСТРОЙКИ ИГРЫ</h3>
+      <button class="modal-close-x" id="btn-close-settings">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
+      <label style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Громкость эффектов</span>
+        <input type="range" id="opt-volume" min="0" max="100" value="70" />
+      </label>
+      <label style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Скорость камеры</span>
+        <input type="range" id="opt-cam-speed" min="300" max="1000" value="650" />
+      </label>
+      <button class="select-for-match-btn" id="btn-modal-fullscreen">⛶ Полноэкранный режим [F]</button>
+    </div>
+  </div>
+</div>
+
+<!-- Верхний HUD -->
+<div id="top-bar">
+  <button id="settings-hud-btn" data-action="settings" title="Настройки">⚙️</button>
+  <div class="top-side radiant-score" id="score-rad">0</div>
+  <div class="top-center">
+    <div id="game-clock">00:00</div>
+    <div class="top-sub">ВЫСОТА: <span id="z-indicator">Z=2 (ХГ БАЗЫ)</span></div>
+  </div>
+  <button id="fullscreen-btn" title="Полный экран [F]">⛶</button>
+  <div class="top-side dire-score" id="score-dire">0</div>
+</div>
+
+<div id="kda-box">K/D: <span id="kda">0 / 0</span></div>
+
+<!-- Игровой чат -->
+<div id="dota-chat">
+  <div id="chat-messages">
+    <div style="color: #facc15; font-size: 12px;">[Система] Нажмите Enter, чтобы открыть чат.</div>
+  </div>
+  <input id="chat-input" type="text" placeholder="Введите сообщение и нажмите Enter..." maxlength="120" />
+</div>
+
+<!-- Нижний HUD в стиле Dota 2 -->
+<div id="bottom-hud">
+  <div id="minimap-frame">
+    <canvas id="minimap" width="215" height="215" title="ЛКМ — камера, ПКМ — движение"></canvas>
+  </div>
+
+  <div id="center-panel">
+    <div id="portrait-wrap">
+      <div id="portrait">🥟</div>
+      <div id="lvl-badge">1</div>
+      <div id="hero-stats">
+        <button id="lvlup-stat-btn" style="display:none; background:#ca8a04; color:#000; border:none; border-radius:4px; font-weight:bold; font-size:10px; padding:2px 5px; cursor:pointer; margin-top:3px;">+2 СТАТЫ (1)</button>
+        <div id="hud-hero-name">Качок-Пельмень</div>
+        <div>&#9876; <span id="stat-dmg">62</span> | &#128737; <span id="hud-armor">5</span></div>
+        <div>&#128095; <span id="stat-spd">165</span></div>
+      </div>
+    </div>
+
+    <div id="skills-bars-wrap">
+      <div id="skills-row">
+        <div class="skill-slot" data-key="Q">
+          <span class="hotkey">Q</span>
+          <span class="skill-icon">&#129693;</span>
+          <span class="mana-cost">50</span>
+          <div class="cd-overlay" id="cd-q"></div>
+        </div>
+        <div class="skill-slot" data-key="W">
+          <span class="hotkey">W</span>
+          <span class="skill-icon">&#129476;</span>
+          <span class="mana-cost">45</span>
+          <div class="cd-overlay" id="cd-w"></div>
+        </div>
+        <div class="skill-slot" data-key="E">
+          <span class="hotkey">E</span>
+          <span class="skill-icon">&#128154;</span>
+          <span class="mana-cost">50</span>
+          <div class="cd-overlay" id="cd-e"></div>
+        </div>
+        <div class="skill-slot" data-key="D">
+          <span class="hotkey">D</span>
+          <span class="skill-icon">&#9889;</span>
+          <span class="mana-cost">50</span>
+          <div class="cd-overlay" id="cd-d"></div>
+        </div>
+        <div class="skill-slot ult-slot" data-key="R">
+          <span class="hotkey">R</span>
+          <span class="skill-icon">&#127830;</span>
+          <span class="mana-cost">100</span>
+          <div class="cd-overlay" id="cd-r"></div>
+        </div>
+      </div>
+
+      <div class="bar-bg hp-bg">
+        <div class="bar-fill hp-fill" id="hp-bar"></div>
+        <span class="bar-text" id="hp-text">700 / 700</span>
+        <span class="bar-regen" id="hp-regen">+6.0</span>
+      </div>
+
+      <div class="bar-bg mp-bg">
+        <div class="bar-fill mp-fill" id="mp-bar"></div>
+        <span class="bar-text" id="mp-text">280 / 280</span>
+        <span class="bar-regen" id="mp-regen">+8.0</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="right-panel">
+    <div id="inventory-grid" title="ПКМ по слоту — продать за 50%">
+      <div class="inv-slot" data-slot="0" id="inv-0"></div>
+      <div class="inv-slot" data-slot="1" id="inv-1"></div>
+      <div class="inv-slot" data-slot="2" id="inv-2"></div>
+      <div class="inv-slot" data-slot="3" id="inv-3"></div>
+      <div class="inv-slot" data-slot="4" id="inv-4"></div>
+      <div class="inv-slot" data-slot="5" id="inv-5"></div>
+    </div>
+    <button id="shop-toggle">
+      <span>ЛАВКА [B]</span>
+      <span id="gold-text">600 &#128176;</span>
+    </button>
+    <button id="quick-buy-btn" style="display:none; margin-top:6px; padding:6px; background:#1e242d; border:1px solid #ca8a04; color:#facc15; border-radius:4px; cursor:pointer; font-size:12px; width:100%;">Быстрая покупка</button>
+  </div>
+</div>
+
+<!-- Лавка -->
+<div id="shop-modal">
+  <div class="shop-header">
+    <span>&#127978; ЛАВКА ПРЕДМЕТОВ</span>
+    <button id="btn-close-shop">&#10005;</button>
+  </div>
+  <div class="shop-tabs">
+    <button class="tab-btn active" data-shop-tab="basic" id="tab-basic">Базовые</button>
+    <button class="tab-btn" data-shop-tab="upgrade" id="tab-upgrade">Апгрейды</button>
+    <button class="tab-btn" data-shop-tab="secret" id="tab-secret">Секретка</button>
+  </div>
+  <div id="shop-notification" style="display:none;"></div>
+  <div id="shop-selected-panel" style="display:none;"></div>
+  <div id="shop-list"></div>
+  <div class="shop-hint">Автосборка из компонентов. ПКМ по слоту — продажа.</div>
+</div>
+
+<!-- Конец игры -->
+<div id="overlay">
+  <h1 id="end-text">ПОБЕДА СВЕТА!</h1>
+  <button id="btn-restart-game">Новая игра</button>
+</div>
+
+<!-- Скрипты -->
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script type="module" src="src/main.js"></script>
+
+</body>
+</html>

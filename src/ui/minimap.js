@@ -1,0 +1,117 @@
+import { WORLD, CAM_PAD, HG_ZONES, LANES, JUNGLE_CAMPS } from '../core/config.js';
+import { state, hero, enemyHero, buildings, entities } from '../core/state.js';
+import { clamp, isVisibleToRadiant } from '../systems/movement.js';
+
+const mini = document.getElementById('minimap');
+const mctx = mini ? mini.getContext('2d') : null;
+let isMinimapDragging = false;
+
+export function initMinimap() {
+  if (!mini) return;
+
+  mini.addEventListener('contextmenu', e => e.preventDefault());
+
+  mini.addEventListener('mousedown', e => {
+    if (e.button === 0) {
+      isMinimapDragging = true;
+      moveCameraFromMinimap(e);
+    } else if (e.button === 2 && !state.over && hero.deadTimer <= 0) {
+      const rect = mini.getBoundingClientRect();
+      hero.tx = clamp(((e.clientX - rect.left) / rect.width) * WORLD, 40, WORLD - 40);
+      hero.ty = clamp(((e.clientY - rect.top) / rect.height) * WORLD, 40, WORLD - 40);
+    }
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (isMinimapDragging) moveCameraFromMinimap(e);
+  });
+
+  window.addEventListener('mouseup', () => {
+    isMinimapDragging = false;
+  });
+}
+
+function moveCameraFromMinimap(e) {
+  if (!mini) return;
+  const rect = mini.getBoundingClientRect();
+  const worldX = clamp(((e.clientX - rect.left) / rect.width) * WORLD, 0, WORLD);
+  const worldY = clamp(((e.clientY - rect.top) / rect.height) * WORLD, 0, WORLD);
+  state.camX = clamp(worldX - window.innerWidth / 2, -CAM_PAD, WORLD - window.innerWidth + CAM_PAD);
+  state.camY = clamp(worldY - window.innerHeight / 2, -CAM_PAD, WORLD - window.innerHeight + CAM_PAD);
+}
+
+export function drawMinimap() {
+  if (!mini || !mctx) return;
+
+  const MW = mini.width;
+  const MH = mini.height;
+  const s = MW / WORLD;
+  mctx.clearRect(0, 0, MW, MH);
+
+  mctx.fillStyle = '#1f3a29';
+  mctx.fillRect(0, HG_ZONES.radiant.y1 * s, HG_ZONES.radiant.x2 * s, (WORLD - HG_ZONES.radiant.y1) * s);
+  mctx.fillStyle = '#3a1f24';
+  mctx.fillRect(HG_ZONES.dire.x1 * s, 0, (WORLD - HG_ZONES.dire.x1) * s, HG_ZONES.dire.y2 * s);
+
+  mctx.strokeStyle = '#1d4ed8';
+  mctx.lineWidth = 8;
+  mctx.beginPath();
+  mctx.moveTo(450 * s, 0);
+  mctx.lineTo(2550 * s, MH);
+  mctx.stroke();
+
+  mctx.strokeStyle = '#57534e';
+  mctx.lineWidth = 6;
+  Object.values(LANES).forEach(pts => {
+    mctx.beginPath();
+    mctx.moveTo(pts[0].x * s, pts[0].y * s);
+    pts.slice(1).forEach(p => mctx.lineTo(p.x * s, p.y * s));
+    mctx.stroke();
+  });
+
+  JUNGLE_CAMPS.forEach(camp => {
+    const alive = entities.neutrals.some(n => n.campId === camp.id && n.hp > 0);
+    if (!alive) return;
+    mctx.fillStyle = camp.tier === 'ancient' ? '#c084fc' : '#facc15';
+    mctx.beginPath();
+    mctx.arc(camp.x * s, camp.y * s, 2.8, 0, Math.PI * 2);
+    mctx.fill();
+  });
+
+  buildings.forEach(b => {
+    if (b.hp <= 0) return;
+    mctx.fillStyle = b.team === 'radiant' ? '#22c55e' : '#ef4444';
+    mctx.beginPath();
+    mctx.arc(b.x * s, b.y * s, b.type === 'ancient' ? 5 : 3.2, 0, Math.PI * 2);
+    mctx.fill();
+  });
+
+  entities.creeps.forEach(c => {
+    if (c.team === 'dire' && !isVisibleToRadiant(c.x, c.y)) return;
+    mctx.fillStyle = c.team === 'radiant' ? '#86efac' : '#fca5a5';
+    mctx.fillRect(c.x * s - 1, c.y * s - 1, 2, 2);
+  });
+
+  if (hero.deadTimer <= 0) {
+    mctx.fillStyle = '#38bdf8';
+    mctx.beginPath();
+    mctx.arc(hero.x * s, hero.y * s, 4.5, 0, Math.PI * 2);
+    mctx.fill();
+  }
+
+  if (enemyHero.deadTimer <= 0 && isVisibleToRadiant(enemyHero.x, enemyHero.y)) {
+    mctx.fillStyle = '#ef4444';
+    mctx.beginPath();
+    mctx.arc(enemyHero.x * s, enemyHero.y * s, 4.5, 0, Math.PI * 2);
+    mctx.fill();
+  }
+
+  mctx.strokeStyle = '#facc15';
+  mctx.lineWidth = 1.5;
+  mctx.strokeRect(
+    clamp(state.camX, 0, WORLD) * s,
+    clamp(state.camY, 0, WORLD) * s,
+    Math.min(WORLD, window.innerWidth) * s,
+    Math.min(WORLD, window.innerHeight) * s
+  );
+}
