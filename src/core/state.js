@@ -1,4 +1,4 @@
-import { WORLD, CAM_PAD, FOUNTAINS } from './config.js';
+import { WORLD, CAM_PAD, FOUNTAINS, BOSS_PIT } from './config.js';
 
 export const DEFAULT_HOTKEYS = {
   skill_q: 'KeyQ',
@@ -38,13 +38,14 @@ export const state = {
   enemyStreak: 0,
   waveTimer: 2,
   campRespawnTimer: 55,
-  camSpeed: 650,
+  powerRuneTimer: 60,   // Первые руны усиления на 1:00, далее каждые 2:00
+  bountyRuneTimer: 0,   // Руны богатства со старта и каждые 3:00
+  camSpeed: 750,
   sfxVolume: 0.7,
   particles: [],
   effects: [],
   hooks: [],
   misses: [],
-  // 6 слотов: null или { id: string, count: number, cd: number }
   inventory: [null, null, null, null, null, null],
   shopTab: 'consumables',
   hotkeys: loadHotkeys(),
@@ -65,7 +66,7 @@ export const hero = {
   tx: FOUNTAINS.radiant.x,
   ty: FOUNTAINS.radiant.y,
   z: 2,
-  r: 18,
+  r: 20,
   hp: 700,
   maxHp: 700,
   mp: 280,
@@ -74,8 +75,8 @@ export const hero = {
   mpRegen: 8,
   dmg: 62,
   armor: 5,
-  speed: 165,
-  range: 80,
+  speed: 205,
+  range: 90,
   atkCd: 0,
   atkSpeed: 0,
   lvl: 1,
@@ -90,7 +91,11 @@ export const hero = {
   speedBoost: 0,
   speedBoostTimer: 0,
   armletActive: false,
-  buffs: [] // { id, hpRegen, mpRegen, speed, reflectPct, timer }
+  shieldHp: 0,
+  lifestealPct: 0,
+  cdReductionPct: 0,
+  dmgMult: 1,
+  buffs: []
 };
 
 export const enemyHero = {
@@ -99,14 +104,14 @@ export const enemyHero = {
   x: FOUNTAINS.dire.x,
   y: FOUNTAINS.dire.y,
   z: 2,
-  r: 18,
-  hp: 460,
-  maxHp: 460,
+  r: 20,
+  hp: 520,
+  maxHp: 520,
   mp: 240,
   maxMp: 240,
-  dmg: 42,
-  speed: 145,
-  range: 205,
+  dmg: 46,
+  speed: 185,
+  range: 230,
   atkCd: 0,
   atkSpeed: 0,
   lvl: 1,
@@ -117,50 +122,74 @@ export const enemyHero = {
   ultCastTimer: 0
 };
 
+// Пельменный Босс (Царь-Пельмень / Рошан)
+export const boss = {
+  alive: true,
+  deaths: 0,
+  respawnTimer: 0,
+  x: BOSS_PIT.x,
+  y: BOSS_PIT.y,
+  homeX: BOSS_PIT.x,
+  homeY: BOSS_PIT.y,
+  z: 0,
+  r: 36,
+  hp: 4200,
+  maxHp: 4200,
+  dmg: 95,
+  armor: 14,
+  speed: 135,
+  range: 95,
+  atkCd: 0,
+  slamCd: 6
+};
+
 export const buildings = [
-  { team: 'radiant', type: 'ancient', x: 320, y: 2680, z: 2, r: 44, hp: 3500, maxHp: 3500, dmg: 115, range: 230, cd: 0 },
-  { team: 'dire', type: 'ancient', x: 2680, y: 320, z: 2, r: 44, hp: 3500, maxHp: 3500, dmg: 115, range: 230, cd: 0 },
+  { team: 'radiant', type: 'ancient', x: 480, y: 4020, z: 2, r: 52, hp: 3800, maxHp: 3800, dmg: 125, range: 260, cd: 0 },
+  { team: 'dire', type: 'ancient', x: 4020, y: 480, z: 2, r: 52, hp: 3800, maxHp: 3800, dmg: 125, range: 260, cd: 0 },
 
-  { team: 'radiant', type: 'barracks', lane: 'top', x: 270, y: 2230, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'radiant', type: 'barracks', lane: 'top', x: 330, y: 2230, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'radiant', type: 'barracks', lane: 'mid', x: 730, y: 2220, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'radiant', type: 'barracks', lane: 'mid', x: 780, y: 2270, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'radiant', type: 'barracks', lane: 'bot', x: 770, y: 2670, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'radiant', type: 'barracks', lane: 'bot', x: 770, y: 2730, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
+  { team: 'radiant', type: 'barracks', lane: 'top', x: 405, y: 3345, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'radiant', type: 'barracks', lane: 'top', x: 495, y: 3345, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'radiant', type: 'barracks', lane: 'mid', x: 1095, y: 3330, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'radiant', type: 'barracks', lane: 'mid', x: 1170, y: 3405, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'radiant', type: 'barracks', lane: 'bot', x: 1155, y: 4005, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'radiant', type: 'barracks', lane: 'bot', x: 1155, y: 4095, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
 
-  { team: 'dire', type: 'barracks', lane: 'top', x: 2230, y: 270, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'dire', type: 'barracks', lane: 'top', x: 2230, y: 330, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'dire', type: 'barracks', lane: 'mid', x: 2220, y: 730, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'dire', type: 'barracks', lane: 'mid', x: 2270, y: 780, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'dire', type: 'barracks', lane: 'bot', x: 2670, y: 2230, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
-  { team: 'dire', type: 'barracks', lane: 'bot', x: 2730, y: 2230, z: 2, r: 20, hp: 1800, maxHp: 1800, dmg: 0, range: 0, cd: 0 },
+  { team: 'dire', type: 'barracks', lane: 'top', x: 3345, y: 405, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'dire', type: 'barracks', lane: 'top', x: 3345, y: 495, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'dire', type: 'barracks', lane: 'mid', x: 3330, y: 1095, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'dire', type: 'barracks', lane: 'mid', x: 3405, y: 1170, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'dire', type: 'barracks', lane: 'bot', x: 4005, y: 3345, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
+  { team: 'dire', type: 'barracks', lane: 'bot', x: 4095, y: 3345, z: 2, r: 24, hp: 1900, maxHp: 1900, dmg: 0, range: 0, cd: 0 },
 
-  { team: 'radiant', type: 'tower', x: 300, y: 2140, z: 2, r: 22, hp: 1500, maxHp: 1500, dmg: 80, range: 200, cd: 0 },
-  { team: 'radiant', type: 'tower', x: 300, y: 1500, z: 1, r: 22, hp: 1200, maxHp: 1200, dmg: 70, range: 190, cd: 0 },
-  { team: 'radiant', type: 'tower', x: 300, y: 800, z: 1, r: 22, hp: 1000, maxHp: 1000, dmg: 65, range: 190, cd: 0 },
+  // Башни Света (T3 -> T2 -> T1)
+  { team: 'radiant', type: 'tower', x: 450, y: 3210, z: 2, r: 25, hp: 1600, maxHp: 1600, dmg: 85, range: 230, cd: 0 },
+  { team: 'radiant', type: 'tower', x: 450, y: 2250, z: 1, r: 25, hp: 1300, maxHp: 1300, dmg: 75, range: 220, cd: 0 },
+  { team: 'radiant', type: 'tower', x: 450, y: 1200, z: 1, r: 25, hp: 1100, maxHp: 1100, dmg: 70, range: 220, cd: 0 },
 
-  { team: 'radiant', type: 'tower', x: 820, y: 2180, z: 2, r: 22, hp: 1500, maxHp: 1500, dmg: 80, range: 200, cd: 0 },
-  { team: 'radiant', type: 'tower', x: 1120, y: 1880, z: 1, r: 22, hp: 1200, maxHp: 1200, dmg: 70, range: 190, cd: 0 },
-  { team: 'radiant', type: 'tower', x: 1360, y: 1640, z: 1, r: 22, hp: 1000, maxHp: 1000, dmg: 65, range: 190, cd: 0 },
+  { team: 'radiant', type: 'tower', x: 1230, y: 3270, z: 2, r: 25, hp: 1600, maxHp: 1600, dmg: 85, range: 230, cd: 0 },
+  { team: 'radiant', type: 'tower', x: 1680, y: 2820, z: 1, r: 25, hp: 1300, maxHp: 1300, dmg: 75, range: 220, cd: 0 },
+  { team: 'radiant', type: 'tower', x: 2040, y: 2460, z: 1, r: 25, hp: 1100, maxHp: 1100, dmg: 70, range: 220, cd: 0 },
 
-  { team: 'radiant', type: 'tower', x: 860, y: 2700, z: 2, r: 22, hp: 1500, maxHp: 1500, dmg: 80, range: 200, cd: 0 },
-  { team: 'radiant', type: 'tower', x: 1500, y: 2700, z: 1, r: 22, hp: 1200, maxHp: 1200, dmg: 70, range: 190, cd: 0 },
-  { team: 'radiant', type: 'tower', x: 2200, y: 2700, z: 1, r: 22, hp: 1000, maxHp: 1000, dmg: 65, range: 190, cd: 0 },
+  { team: 'radiant', type: 'tower', x: 1290, y: 4050, z: 2, r: 25, hp: 1600, maxHp: 1600, dmg: 85, range: 230, cd: 0 },
+  { team: 'radiant', type: 'tower', x: 2250, y: 4050, z: 1, r: 25, hp: 1300, maxHp: 1300, dmg: 75, range: 220, cd: 0 },
+  { team: 'radiant', type: 'tower', x: 3300, y: 4050, z: 1, r: 25, hp: 1100, maxHp: 1100, dmg: 70, range: 220, cd: 0 },
 
-  { team: 'dire', type: 'tower', x: 800, y: 300, z: 1, r: 22, hp: 1000, maxHp: 1000, dmg: 65, range: 190, cd: 0 },
-  { team: 'dire', type: 'tower', x: 1500, y: 300, z: 1, r: 22, hp: 1200, maxHp: 1200, dmg: 70, range: 190, cd: 0 },
-  { team: 'dire', type: 'tower', x: 2140, y: 300, z: 2, r: 22, hp: 1500, maxHp: 1500, dmg: 80, range: 200, cd: 0 },
+  // Башни Тьмы (T1 -> T2 -> T3)
+  { team: 'dire', type: 'tower', x: 1200, y: 450, z: 1, r: 25, hp: 1100, maxHp: 1100, dmg: 70, range: 220, cd: 0 },
+  { team: 'dire', type: 'tower', x: 2250, y: 450, z: 1, r: 25, hp: 1300, maxHp: 1300, dmg: 75, range: 220, cd: 0 },
+  { team: 'dire', type: 'tower', x: 3210, y: 450, z: 2, r: 25, hp: 1600, maxHp: 1600, dmg: 85, range: 230, cd: 0 },
 
-  { team: 'dire', type: 'tower', x: 1640, y: 1360, z: 1, r: 22, hp: 1000, maxHp: 1000, dmg: 65, range: 190, cd: 0 },
-  { team: 'dire', type: 'tower', x: 1880, y: 1120, z: 1, r: 22, hp: 1200, maxHp: 1200, dmg: 70, range: 190, cd: 0 },
-  { team: 'dire', type: 'tower', x: 2180, y: 820, z: 2, r: 22, hp: 1500, maxHp: 1500, dmg: 80, range: 200, cd: 0 },
+  { team: 'dire', type: 'tower', x: 2460, y: 2040, z: 1, r: 25, hp: 1100, maxHp: 1100, dmg: 70, range: 220, cd: 0 },
+  { team: 'dire', type: 'tower', x: 2820, y: 1680, z: 1, r: 25, hp: 1300, maxHp: 1300, dmg: 75, range: 220, cd: 0 },
+  { team: 'dire', type: 'tower', x: 3270, y: 1230, z: 2, r: 25, hp: 1600, maxHp: 1600, dmg: 85, range: 230, cd: 0 },
 
-  { team: 'dire', type: 'tower', x: 2700, y: 800, z: 1, r: 22, hp: 1000, maxHp: 1000, dmg: 65, range: 190, cd: 0 },
-  { team: 'dire', type: 'tower', x: 2700, y: 1500, z: 1, r: 22, hp: 1200, maxHp: 1200, dmg: 70, range: 190, cd: 0 },
-  { team: 'dire', type: 'tower', x: 2700, y: 2140, z: 2, r: 22, hp: 1500, maxHp: 1500, dmg: 80, range: 200, cd: 0 }
+  { team: 'dire', type: 'tower', x: 4050, y: 1200, z: 1, r: 25, hp: 1100, maxHp: 1100, dmg: 70, range: 220, cd: 0 },
+  { team: 'dire', type: 'tower', x: 4050, y: 2250, z: 1, r: 25, hp: 1300, maxHp: 1300, dmg: 75, range: 220, cd: 0 },
+  { team: 'dire', type: 'tower', x: 4050, y: 3210, z: 2, r: 25, hp: 1600, maxHp: 1600, dmg: 85, range: 230, cd: 0 }
 ];
 
 export const entities = {
   creeps: [],
-  neutrals: []
+  neutrals: [],
+  runes: [] // { id, spotId, type, name, color, x, y }
 };

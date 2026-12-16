@@ -1,9 +1,11 @@
 import { WORLD, CAM_PAD, FOUNTAINS, LANES, JUNGLE_CAMPS } from '../core/config.js';
-import { state, hero, enemyHero, buildings, entities } from '../core/state.js';
+import { state, hero, enemyHero, boss, buildings, entities } from '../core/state.js';
 import { events } from '../core/eventBus.js';
 import { clamp, dist, getElevation, moveWithHeight } from './movement.js';
 import { dealAttack, rewardKill, spawnParticles, getAllDireUnits } from './combat.js';
 import { recalcHeroStats } from './shop.js';
+import { updateRunes } from './runes.js';
+import { updateBoss, handleHeroDeathWithAegis } from './boss.js';
 
 export function spawnNeutralCamps() {
   JUNGLE_CAMPS.forEach(camp => {
@@ -13,13 +15,16 @@ export function spawnNeutralCamps() {
     const cfg = {
       small:   { count: 3, hp: 220, dmg: 18, r: 10, bounty: 32, xp: 30, color: '#eab308' },
       medium:  { count: 3, hp: 360, dmg: 28, r: 12, bounty: 52, xp: 50, color: '#f97316' },
+      hard:    { count: 3, hp: 520, dmg: 38, r: 14, bounty: 78, xp: 75, color: '#ef4444' },
       ancient: { count: 2, hp: 680, dmg: 48, r: 16, bounty: 110, xp: 95, color: '#a855f7' }
     }[camp.tier];
 
+    if (!cfg) return;
+
     for (let i = 0; i < cfg.count; i++) {
       const ang = (i / cfg.count) * Math.PI * 2;
-      const sx = camp.x + Math.cos(ang) * 26;
-      const sy = camp.y + Math.sin(ang) * 26;
+      const sx = camp.x + Math.cos(ang) * 28;
+      const sy = camp.y + Math.sin(ang) * 28;
       entities.neutrals.push({
         isNeutral: true,
         campId: camp.id,
@@ -32,8 +37,8 @@ export function spawnNeutralCamps() {
         hp: cfg.hp,
         maxHp: cfg.hp,
         dmg: cfg.dmg,
-        speed: 95,
-        range: 42,
+        speed: 105,
+        range: 45,
         cd: 0,
         bounty: cfg.bounty,
         xp: cfg.xp,
@@ -46,9 +51,9 @@ export function spawnNeutralCamps() {
 export function spawnWave() {
   ['top', 'mid', 'bot'].forEach(lane => {
     let radX, radY, direX, direY;
-    if (lane === 'top') { radX = 300; radY = 2200; direX = 2200; direY = 300; }
-    else if (lane === 'mid') { radX = 760; radY = 2210; direX = 2210; direY = 760; }
-    else { radX = 800; radY = 2700; direX = 2700; direY = 2200; }
+    if (lane === 'top') { radX = 450; radY = 3300; direX = 3300; direY = 450; }
+    else if (lane === 'mid') { radX = 1140; radY = 3315; direX = 3315; direY = 1140; }
+    else { radX = 1200; radY = 4050; direX = 4050; direY = 3300; }
 
     for (let i = 0; i < 4; i++) {
       let radCreepX, radCreepY, direCreepX, direCreepY;
@@ -66,12 +71,12 @@ export function spawnWave() {
       entities.creeps.push({
         team: 'radiant', lane, wp: 1, z: 2,
         x: radCreepX, y: radCreepY,
-        r: 10, hp: 240, maxHp: 240, dmg: 24, speed: 78, range: 42, cd: 0
+        r: 11, hp: 260, maxHp: 260, dmg: 26, speed: 100, range: 45, cd: 0
       });
       entities.creeps.push({
         team: 'dire', lane, wp: 1, z: 2,
         x: direCreepX, y: direCreepY,
-        r: 10, hp: 240, maxHp: 240, dmg: 24, speed: 78, range: 42, cd: 0, bounty: 40
+        r: 11, hp: 260, maxHp: 260, dmg: 26, speed: 100, range: 45, cd: 0, bounty: 40
       });
     }
   });
@@ -81,12 +86,11 @@ export function updateGameLogic(dt, input) {
   if (state.over || !state.started) return;
 
   state.time += dt;
-  state.gold += dt * 3;
 
   state.waveTimer -= dt;
   if (state.waveTimer <= 0) {
     spawnWave();
-    state.waveTimer = 25;
+    state.waveTimer = 30;
   }
 
   state.campRespawnTimer -= dt;
@@ -95,6 +99,8 @@ export function updateGameLogic(dt, input) {
     state.campRespawnTimer = 60;
   }
 
+  updateRunes(dt);
+  updateBoss(dt);
   updatePlayerHero(dt);
   updateCamera(dt, input);
   updateHooks(dt);
@@ -125,8 +131,8 @@ function updatePlayerHero(dt) {
   hero.mp = Math.min(hero.maxMp, hero.mp + dt * hero.mpRegen);
 
   if (dist(hero, FOUNTAINS.radiant) <= FOUNTAINS.radiant.r) {
-    hero.hp = Math.min(hero.maxHp, hero.hp + dt * 140);
-    hero.mp = Math.min(hero.maxMp, hero.mp + dt * 95);
+    hero.hp = Math.min(hero.maxHp, hero.hp + dt * 160);
+    hero.mp = Math.min(hero.maxMp, hero.mp + dt * 110);
   }
 
   ['q', 'w', 'r'].forEach(k => { if (hero.cd[k] > 0) hero.cd[k] = Math.max(0, hero.cd[k] - dt); });
@@ -145,13 +151,13 @@ function updatePlayerHero(dt) {
   if (hero.rotTimer > 0) {
     hero.rotTimer -= dt;
     getAllDireUnits().forEach(c => {
-      if (c.hp > 0 && dist(hero, c) < 105) {
+      if (c.hp > 0 && dist(hero, c) < 115) {
         c.hp -= 65 * dt;
         if (c === enemyHero && enemyHero.hp <= 0) {
           enemyHero.deadTimer = 8;
           state.gold += 220;
           state.kills++;
-        } else if (c.hp <= 0 && !c.dead) {
+        } else if (c !== boss && c.hp <= 0 && !c.dead) {
           c.dead = true;
           rewardKill(c);
         }
@@ -171,7 +177,7 @@ function updatePlayerHero(dt) {
     const target = atkTargets.find(e => {
       if (e.hp <= 0) return false;
       const ez = e.z ?? getElevation(e.x, e.y);
-      if (ez > hero.z && dist(hero, e) > 120) return false;
+      if (ez > hero.z && dist(hero, e) > 130) return false;
       return dist(hero, e) <= hero.range + e.r;
     });
 
@@ -183,7 +189,7 @@ function updatePlayerHero(dt) {
           enemyHero.deadTimer = 8;
           state.gold += 220;
           state.kills++;
-        } else if (target.hp <= 0 && target.bounty && !target.dead) {
+        } else if (target !== boss && target.hp <= 0 && target.bounty && !target.dead) {
           target.dead = true;
           rewardKill(target);
         }
@@ -194,7 +200,7 @@ function updatePlayerHero(dt) {
 
 function updateCamera(dt, input) {
   const edge = 28;
-  const camSpeed = state.camSpeed || 650;
+  const camSpeed = state.camSpeed || 750;
   const W = window.innerWidth;
   const H = window.innerHeight;
 
@@ -221,10 +227,10 @@ function updateHooks(dt) {
     h.x += h.vx * dt;
     h.y += h.vy * dt;
     h.life -= dt;
-    const hit = getAllDireUnits().find(c => c.hp > 0 && dist(h, c) < 28);
+    const hit = getAllDireUnits().find(c => c.hp > 0 && c !== boss && dist(h, c) < 30);
     if (hit) {
-      hit.x = hero.x + 28;
-      hit.y = hero.y - 28;
+      hit.x = hero.x + 30;
+      hit.y = hero.y - 30;
       hit.z = hero.z;
       hit.hp -= 180;
       h.life = 0;
@@ -248,12 +254,12 @@ function updateNeutrals(dt) {
     if (n.cd > 0) n.cd -= dt;
     const distHome = Math.hypot(n.x - n.homeX, n.y - n.homeY);
 
-    if (hero.deadTimer <= 0 && dist(n, hero) < 160 && distHome < 320) {
+    if (hero.deadTimer <= 0 && dist(n, hero) < 180 && distHome < 360) {
       if (dist(n, hero) <= n.range + hero.r) {
         if (n.cd <= 0) {
           n.cd = 1.2;
           dealAttack(n, hero, n.dmg);
-          if (hero.hp <= 0) { hero.deadTimer = 5; state.deaths++; }
+          if (hero.hp <= 0) handleHeroDeathWithAegis();
         }
       } else {
         const a = Math.atan2(hero.y - n.y, hero.x - n.x);
@@ -283,131 +289,129 @@ function updateEnemyHero(dt) {
     return;
   }
 
-  enemyHero.hp = Math.min(enemyHero.maxHp, enemyHero.hp + dt * 5);
-  enemyHero.mp = Math.min(enemyHero.maxMp, enemyHero.mp + dt * 7);
+  enemyHero.hp = Math.min(enemyHero.maxHp, enemyHero.hp + dt * 6);
+  enemyHero.mp = Math.min(enemyHero.maxMp, enemyHero.mp + dt * 8);
   if (enemyHero.atkCd > 0) enemyHero.atkCd -= dt;
   if (enemyHero.ultCd > 0) enemyHero.ultCd -= dt;
 
   const lowHp = enemyHero.hp < enemyHero.maxHp * 0.28;
   const targetPoint = lowHp
     ? FOUNTAINS.dire
-    : (hero.deadTimer <= 0 && dist(enemyHero, hero) < 420 ? hero : { x: 1500, y: 1500 });
+    : (hero.deadTimer <= 0 && dist(enemyHero, hero) < 520 ? hero : { x: 2250, y: 2250 });
 
   const distToGoal = dist(enemyHero, targetPoint);
-  const stopDist = targetPoint === hero ? enemyHero.range - 20 : 15;
+  const stopDist = targetPoint === hero ? enemyHero.range - 20 : 20;
 
   if (distToGoal > stopDist) {
     const a = Math.atan2(targetPoint.y - enemyHero.y, targetPoint.x - enemyHero.x);
     moveWithHeight(
       enemyHero,
       enemyHero.x + Math.cos(a) * enemyHero.speed * dt,
-      enemyHero.y + Math.sin(a) * enemyHero.speed * dt
-    );
-  }
-
-  if (!lowHp && hero.deadTimer <= 0 && enemyHero.ultCd <= 0 && enemyHero.mp >= 100 && dist(enemyHero, hero) < 620) {
-    enemyHero.mp -= 100;
-    enemyHero.ultCd = 16;
-    enemyHero.ultCastTimer = 2;
-  }
-
-  if (enemyHero.ultCastTimer > 0) {
-    enemyHero.ultCastTimer -= dt;
-    if (enemyHero.ultCastTimer <= 0 && hero.deadTimer <= 0) {
-      hero.hp -= 130 + enemyHero.lvl * 15;
-        spawnParticles(hero.x, hero.y, '#ef4444', 16);
-        if (hero.hp <= 0) { hero.deadTimer = 5; state.deaths++; }
-    }
-    }
-    if (!lowHp && enemyHero.atkCd <= 0) {
-        const targets = entities.creeps.filter(c => c.team === 'radiant' && c.hp > 0)
-        .concat(buildings.filter(b => b.team === 'radiant' && b.hp > 0));
-        if (hero.deadTimer <= 0) targets.unshift(hero);
-        const t = targets.find(e => dist(enemyHero, e) <= enemyHero.range + e.r);
-        if (t) {
-        enemyHero.atkCd = 1.45;
-        if (dealAttack(enemyHero, t, enemyHero.dmg)) {
-        spawnParticles(t.x, t.y, '#f87171', 5);
-        if (t === hero && hero.hp <= 0) { hero.deadTimer = 5; state.deaths++; }
-        }
-        }
-        }
-        }
-        function updateCreeps(dt) {
-        entities.creeps.forEach(c => {
-        if (c.hp <= 0) return;
-        if (c.cd > 0) c.cd -= dt;
-        c.z = getElevation(c.x, c.y);
-        const enemyTeam = c.team === 'radiant' ? 'dire' : 'radiant';
-        const enemyBarracks = buildings.filter(b => b.type === 'barracks' && b.team === enemyTeam && b.lane === c.lane && b.hp <= 0);
-        if (enemyBarracks.length > 0 && !c.mega) {
-        c.mega = true;
-        c.maxHp += 120;
-        c.hp += 120;
-        c.dmg += 14;
-        }
-        const enemies = entities.creeps.filter(o => o.team !== c.team && o.hp > 0)
-        .concat(buildings.filter(b => b.team !== c.team && b.hp > 0));
-        if (c.team === 'dire' && hero.deadTimer <= 0) enemies.push(hero);
-        const target = enemies.find(e => {
-        const ez = e.z ?? getElevation(e.x, e.y);
-        if (ez > c.z && dist(c, e) > 130) return false;
-        return dist(c, e) <= c.range + e.r + 50;
-        });
-        if (target) {
-        if (dist(c, target) <= c.range + target.r) {
-        if (c.cd <= 0) {
-        c.cd = 1.1;
-        dealAttack(c, target, c.dmg);
-        if (target === hero && hero.hp <= 0) { hero.deadTimer = 5; state.deaths++; }
-        }
-        } else {
-        const a = Math.atan2(target.y - c.y, target.x - c.x);
-        c.x += Math.cos(a) * c.speed * dt;
-        c.y += Math.sin(a) * c.speed * dt;
-        }
-        } else {
-        const path = c.team === 'radiant' ? LANES[c.lane] : LANES[c.lane].slice().reverse();
-        const wp = path[c.wp] || path[path.length - 1];
-        const dw = dist(c, wp);
-        if (dw < 25 && c.wp < path.length - 1) c.wp++;
-        else if (dw > 2) {
-        c.x += ((wp.x - c.x) / dw) * c.speed * dt;
-        c.y += ((wp.y - c.y) / dw) * c.speed * dt;
-        }
-        }
-        });
-        entities.creeps = entities.creeps.filter(c => c.hp > 0);
-        }
-        function updateBuildings(dt) {
-        buildings.forEach(b => {
-        if (b.hp <= 0) return;
-        if (b.cd > 0) b.cd -= dt;
-        const enemies = entities.creeps.filter(c => c.team !== b.team && c.hp > 0);
-        if (b.team === 'dire' && hero.deadTimer <= 0) enemies.push(hero);
-        const target = enemies.find(e => dist(b, e) <= b.range);
-        if (target && b.cd <= 0) {
-        b.cd = 1.2;
-        dealAttack(b, target, b.dmg);
-        spawnParticles(target.x, target.y, b.team === 'radiant' ? '#4ade80' : '#f87171', 6);
-        if (target === hero && hero.hp <= 0) { hero.deadTimer = 5; state.deaths++; }
-        }
-        });
-        }
-        function checkVictoryCondition() {
-        const radAncient = buildings.find(b => b.team === 'radiant' && b.type === 'ancient');
-        const direAncient = buildings.find(b => b.team === 'dire' && b.type === 'ancient');
-        if (radAncient.hp <= 0 || direAncient.hp <= 0) {
-        state.over = true;
-        events.emit('GAME_OVER', { radiantWin: direAncient.hp <= 0 });
-        }
-        }
-        function updateParticlesAndEffects(dt) {
-        state.particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
-        state.particles = state.particles.filter(p => p.life > 0);
-        if (hero.castAnimTimer > 0) hero.castAnimTimer -= dt;
-        state.effects.forEach(e => { e.life -= dt; });
-        state.effects = state.effects.filter(e => e.life > 0);
-        state.misses.forEach(m => { m.y -= 28 * dt; m.life -= dt; });
-        state.misses = state.misses.filter(m => m.life > 0);
+enemyHero.y + Math.sin(a) * enemyHero.speed * dt
+);
+}
+if (!lowHp && hero.deadTimer <= 0 && enemyHero.ultCd <= 0 && enemyHero.mp >= 100 && dist(enemyHero, hero) < 700) {
+enemyHero.mp -= 100;
+enemyHero.ultCd = 16;
+enemyHero.ultCastTimer = 2;
+}
+if (enemyHero.ultCastTimer > 0) {
+enemyHero.ultCastTimer -= dt;
+if (enemyHero.ultCastTimer <= 0 && hero.deadTimer <= 0) {
+dealAttack(enemyHero, hero, 130 + enemyHero.lvl * 15);
+spawnParticles(hero.x, hero.y, '#ef4444', 16);
+if (hero.hp <= 0) handleHeroDeathWithAegis();
+}
+}
+if (!lowHp && enemyHero.atkCd <= 0) {
+const targets = entities.creeps.filter(c => c.team === 'radiant' && c.hp > 0)
+.concat(buildings.filter(b => b.team === 'radiant' && b.hp > 0));
+if (hero.deadTimer <= 0) targets.unshift(hero);
+const t = targets.find(e => dist(enemyHero, e) <= enemyHero.range + e.r);
+if (t) {
+enemyHero.atkCd = 1.45;
+if (dealAttack(enemyHero, t, enemyHero.dmg)) {
+spawnParticles(t.x, t.y, '#f87171', 5);
+if (t === hero && hero.hp <= 0) handleHeroDeathWithAegis();
+}
+}
+}
+}
+function updateCreeps(dt) {
+entities.creeps.forEach(c => {
+if (c.hp <= 0) return;
+if (c.cd > 0) c.cd -= dt;
+c.z = getElevation(c.x, c.y);
+const enemyTeam = c.team === 'radiant' ? 'dire' : 'radiant';
+const enemyBarracks = buildings.filter(b => b.type === 'barracks' && b.team === enemyTeam && b.lane === c.lane && b.hp <= 0);
+if (enemyBarracks.length > 0 && !c.mega) {
+c.mega = true;
+c.maxHp += 140;
+c.hp += 140;
+c.dmg += 16;
+}
+const enemies = entities.creeps.filter(o => o.team !== c.team && o.hp > 0)
+.concat(buildings.filter(b => b.team !== c.team && b.hp > 0));
+if (c.team === 'dire' && hero.deadTimer <= 0) enemies.push(hero);
+const target = enemies.find(e => {
+const ez = e.z ?? getElevation(e.x, e.y);
+if (ez > c.z && dist(c, e) > 140) return false;
+return dist(c, e) <= c.range + e.r + 60;
+});
+if (target) {
+if (dist(c, target) <= c.range + target.r) {
+if (c.cd <= 0) {
+c.cd = 1.1;
+dealAttack(c, target, c.dmg);
+if (target === hero && hero.hp <= 0) handleHeroDeathWithAegis();
+}
+} else {
+const a = Math.atan2(target.y - c.y, target.x - c.x);
+c.x += Math.cos(a) * c.speed * dt;
+c.y += Math.sin(a) * c.speed * dt;
+}
+} else {
+const path = c.team === 'radiant' ? LANES[c.lane] : LANES[c.lane].slice().reverse();
+const wp = path[c.wp] || path[path.length - 1];
+const dw = dist(c, wp);
+if (dw < 30 && c.wp < path.length - 1) c.wp++;
+else if (dw > 2) {
+c.x += ((wp.x - c.x) / dw) * c.speed * dt;
+c.y += ((wp.y - c.y) / dw) * c.speed * dt;
+}
+}
+});
+entities.creeps = entities.creeps.filter(c => c.hp > 0);
+}
+function updateBuildings(dt) {
+buildings.forEach(b => {
+if (b.hp <= 0) return;
+if (b.cd > 0) b.cd -= dt;
+const enemies = entities.creeps.filter(c => c.team !== b.team && c.hp > 0);
+if (b.team === 'dire' && hero.deadTimer <= 0) enemies.push(hero);
+const target = enemies.find(e => dist(b, e) <= b.range);
+if (target && b.cd <= 0) {
+b.cd = 1.2;
+dealAttack(b, target, b.dmg);
+spawnParticles(target.x, target.y, b.team === 'radiant' ? '#4ade80' : '#f87171', 6);
+if (target === hero && hero.hp <= 0) handleHeroDeathWithAegis();
+}
+});
+}
+function checkVictoryCondition() {
+const radAncient = buildings.find(b => b.team === 'radiant' && b.type === 'ancient');
+const direAncient = buildings.find(b => b.team === 'dire' && b.type === 'ancient');
+if (radAncient.hp <= 0 || direAncient.hp <= 0) {
+state.over = true;
+events.emit('GAME_OVER', { radiantWin: direAncient.hp <= 0 });
+}
+}
+function updateParticlesAndEffects(dt) {
+state.particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+state.particles = state.particles.filter(p => p.life > 0);
+if (hero.castAnimTimer > 0) hero.castAnimTimer -= dt;
+state.effects.forEach(e => { e.life -= dt; });
+state.effects = state.effects.filter(e => e.life > 0);
+state.misses.forEach(m => { m.y -= 28 * dt; m.life -= dt; });
+state.misses = state.misses.filter(m => m.life > 0);
 }

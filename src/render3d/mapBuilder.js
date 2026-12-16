@@ -1,4 +1,4 @@
-import { WORLD, FOUNTAINS, HG_ZONES, RAMPS, LANES, JUNGLE_PATHS, TREES, SECRET_SHOPS } from '../core/config.js';
+import { WORLD, FOUNTAINS, HG_ZONES, RAMPS, LANES, JUNGLE_PATHS, TREES, SECRET_SHOPS, BOSS_PIT, RUNE_SPOTS } from '../core/config.js';
 import { scene, menuScene, to3D } from './sceneManager.js';
 
 function makeProceduralTexture(drawFn, repeat = 1) {
@@ -21,7 +21,7 @@ export const grassTex = makeProceduralTexture((ctx, w, h) => {
     ctx.fillStyle = i % 2 === 0 ? '#264b34' : '#14291c';
     ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
   }
-}, 24);
+}, 32);
 
 export const roadTex = makeProceduralTexture((ctx, w, h) => {
   ctx.fillStyle = '#4b4237';
@@ -30,7 +30,7 @@ export const roadTex = makeProceduralTexture((ctx, w, h) => {
     ctx.fillStyle = i % 2 === 0 ? '#5c5245' : '#3a332a';
     ctx.fillRect(Math.random() * w, Math.random() * h, 4, 4);
   }
-}, 12);
+}, 16);
 
 export const waterTex = makeProceduralTexture((ctx, w, h) => {
   ctx.fillStyle = '#1d4ed8';
@@ -43,7 +43,7 @@ export const waterTex = makeProceduralTexture((ctx, w, h) => {
     ctx.bezierCurveTo(w * 0.3, y - 5, w * 0.7, y + 5, w, y);
     ctx.stroke();
   }
-}, 14);
+}, 18);
 
 export function build3DMap() {
   const land = new THREE.Mesh(
@@ -55,7 +55,7 @@ export function build3DMap() {
   scene.add(land);
 
   const river = new THREE.Mesh(
-    new THREE.PlaneGeometry(150, 3200),
+    new THREE.PlaneGeometry(210, 4800),
     new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.2, metalness: 0.3 })
   );
   river.rotation.x = -Math.PI / 2;
@@ -69,7 +69,7 @@ export function build3DMap() {
       const p1 = to3D(pts[i].x, pts[i].y, 1);
       const p2 = to3D(pts[i + 1].x, pts[i + 1].y, 1);
       const len = p1.distanceTo(p2);
-      const road = new THREE.Mesh(new THREE.BoxGeometry(85, 3, len + 40), roadMat);
+      const road = new THREE.Mesh(new THREE.BoxGeometry(95, 3, len + 45), roadMat);
       road.position.copy(p1).lerp(p2, 0.5);
       road.position.y = 1.5;
       road.lookAt(p2.x, 1.5, p2.z);
@@ -84,7 +84,7 @@ export function build3DMap() {
       const p1 = to3D(pts[i].x, pts[i].y, 1);
       const p2 = to3D(pts[i + 1].x, pts[i + 1].y, 1);
       const len = p1.distanceTo(p2);
-      const path = new THREE.Mesh(new THREE.BoxGeometry(36, 2, len + 18), pathMat);
+      const path = new THREE.Mesh(new THREE.BoxGeometry(40, 2, len + 20), pathMat);
       path.position.copy(p1).lerp(p2, 0.5);
       path.position.y = 1.0;
       path.lookAt(p2.x, 1.0, p2.z);
@@ -123,6 +123,7 @@ export function build3DMap() {
   buildForestTrees();
   buildFountains();
   buildSecretShops();
+  buildBossPitAndRunes();
 }
 
 function buildBaseFences() {
@@ -130,8 +131,8 @@ function buildBaseFences() {
   const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
 
   const isBlockedByOpening = (wx, wy) => {
-    const nearRamp = RAMPS.some(r => wx >= r.x1 - 30 && wx <= r.x2 + 30 && wy >= r.y1 - 30 && wy <= r.y2 + 30);
-    const nearMid = Math.hypot(wx - 950, wy - 2050) < 135 || Math.hypot(wx - 2050, wy - 950) < 135;
+    const nearRamp = RAMPS.some(r => wx >= r.x1 - 35 && wx <= r.x2 + 35 && wy >= r.y1 - 35 && wy <= r.y2 + 35);
+    const nearMid = Math.hypot(wx - 1425, wy - 3075) < 170 || Math.hypot(wx - 3075, wy - 1425) < 170;
     return nearRamp || nearMid;
   };
 
@@ -166,10 +167,10 @@ function buildBaseFences() {
     }
   };
 
-  buildFenceLine(20, 2058, 942, 2058);
-  buildFenceLine(942, 2058, 942, 2980);
-  buildFenceLine(2058, 20, 2058, 942);
-  buildFenceLine(2058, 942, 2980, 942);
+  buildFenceLine(30, 3085, 1415, 3085);
+  buildFenceLine(1415, 3085, 1415, 4470);
+  buildFenceLine(3085, 30, 3085, 1415);
+  buildFenceLine(3085, 1415, 4470, 1415);
 }
 
 function buildForestTrees() {
@@ -260,32 +261,66 @@ function buildSecretShops() {
   });
 }
 
+function buildBossPitAndRunes() {
+  const pitPos = to3D(BOSS_PIT.x, BOSS_PIT.y, 0);
+  const pitFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(BOSS_PIT.r, 36),
+    new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.95 })
+  );
+  pitFloor.rotation.x = -Math.PI / 2;
+  pitFloor.position.set(pitPos.x, 1.2, pitPos.z);
+  scene.add(pitFloor);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.9 });
+  const segments = 24;
+  for (let i = 0; i < segments; i++) {
+    const ang = (i / segments) * Math.PI * 2;
+    const wx = BOSS_PIT.x + Math.cos(ang) * BOSS_PIT.r;
+    const wy = BOSS_PIT.y + Math.sin(ang) * BOSS_PIT.r;
+    if (Math.hypot(wx - BOSS_PIT.entranceX, wy - BOSS_PIT.entranceY) < 75) continue;
+const p = to3D(wx, wy, 0);
+const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(34, 0), wallMat);
+rock.position.set(p.x, 22, p.z);
+rock.castShadow = true;
+scene.add(rock);
+}
+RUNE_SPOTS.forEach(spot => {
+const p = to3D(spot.x, spot.y, spot.kind === 'power' ? 0 : 1);
+const ring = new THREE.Mesh(
+new THREE.RingGeometry(22, 28, 24),
+new THREE.MeshBasicMaterial({
+color: spot.kind === 'power' ? 0x38bdf8 : 0xf59e0b,
+side: THREE.DoubleSide
+})
+);
+ring.rotation.x = -Math.PI / 2;
+ring.position.set(p.x, p.y + 1.5, p.z);
+scene.add(ring);
+});
+}
 export function buildMenuShowcaseScene() {
-  const menuGround = new THREE.Mesh(
-    new THREE.CircleGeometry(650, 48),
-    new THREE.MeshStandardMaterial({ map: grassTex, color: 0x1e3f2b, roughness: 0.95 })
-  );
-  menuGround.rotation.x = -Math.PI / 2;
-  menuGround.receiveShadow = true;
-  menuScene.add(menuGround);
-
-  const podium = new THREE.Mesh(
-    new THREE.CylinderGeometry(36, 44, 8, 24),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 })
-  );
-  podium.position.y = 4;
-  podium.receiveShadow = true;
-  menuScene.add(podium);
-
-  const podiumRing = new THREE.Mesh(
-    new THREE.RingGeometry(36, 39, 32),
-    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
-  );
-  podiumRing.rotation.x = -Math.PI / 2;
-  podiumRing.position.y = 8.2;
-  menuScene.add(podiumRing);
-
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3f1d0b });
+const menuGround = new THREE.Mesh(
+new THREE.CircleGeometry(650, 48),
+new THREE.MeshStandardMaterial({ map: grassTex, color: 0x1e3f2b, roughness: 0.95 })
+);
+menuGround.rotation.x = -Math.PI / 2;
+menuGround.receiveShadow = true;
+menuScene.add(menuGround);
+const podium = new THREE.Mesh(
+new THREE.CylinderGeometry(36, 44, 8, 24),
+new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 })
+);
+podium.position.y = 4;
+podium.receiveShadow = true;
+menuScene.add(podium);
+const podiumRing = new THREE.Mesh(
+new THREE.RingGeometry(36, 39, 32),
+new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+);
+podiumRing.rotation.x = -Math.PI / 2;
+podiumRing.position.y = 8.2;
+menuScene.add(podiumRing);
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3f1d0b });
 const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.85 });
 const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });

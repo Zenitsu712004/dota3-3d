@@ -1,5 +1,5 @@
 import { WORLD } from '../core/config.js';
-import { state, hero, enemyHero, buildings, entities } from '../core/state.js';
+import { state, hero, enemyHero, boss, buildings, entities } from '../core/state.js';
 import { getHeroById } from '../data/heroes.js';
 import { dist, getElevation, isVisibleToRadiant } from '../systems/movement.js';
 import {
@@ -29,10 +29,12 @@ import {
 export const meshes = {
   hero: null,
   enemyHero: null,
+  boss: null,
   rotAura: null,
   buildings: new Map(),
   creeps: new Map(),
   neutrals: new Map(),
+  runes: new Map(),
   hooks: [],
   effects: [],
   particles: [],
@@ -103,12 +105,14 @@ export function draw3DScene() {
 
   syncPlayerHeroMesh(now, dt3D);
   syncEnemyHeroMesh();
+  syncBossMesh(now);
   if (mixers.hero) mixers.hero.update(dt3D);
   if (mixers.enemyHero) mixers.enemyHero.update(dt3D);
 
   syncBuildingsMeshes();
   syncUnitGroup(entities.creeps, meshes.creeps, c => (c.team === 'radiant' ? 0x4ade80 : 0xf87171), 11);
   syncUnitGroup(entities.neutrals, meshes.neutrals, n => n.color, 13);
+  syncRunesMeshes(now);
   syncProjectilesAndEffects();
 
   fogPlane.visible = true;
@@ -297,7 +301,7 @@ function syncUnitGroup(units, meshMap, colorFn, size) {
         group.add(model, ring);
       } else {
         const body = new THREE.Mesh(
-          new THREE.ConeGeometry(size, size * 2.4, 8),
+new THREE.ConeGeometry(size, size * 2.4, 8),
 new THREE.MeshStandardMaterial({ color: colorFn(u) })
 );
 body.position.y = size * 1.2;
@@ -384,5 +388,64 @@ new THREE.MeshBasicMaterial({ color: pt.color || 0xfacc15 })
 dot.position.set(p.x, p.y + 18, p.z);
 scene.add(dot);
 meshes.particles.push(dot);
+});
+}
+function syncBossMesh(now) {
+if (!meshes.boss) {
+const group = new THREE.Group();
+const body = new THREE.Mesh(
+new THREE.SphereGeometry(32, 20, 16),
+new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 })
+);
+body.scale.set(1.2, 0.85, 1.0);
+body.position.y = 28;
+body.castShadow = true;
+const crown = new THREE.Mesh(
+new THREE.ConeGeometry(14, 18, 6),
+new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.5 })
+);
+crown.position.y = 58;
+const bar = create3DHpBar(75);
+bar.position.y = 82;
+group.add(body, crown, bar);
+group.userData.hpBar = bar;
+scene.add(group);
+meshes.boss = group;
+}
+const visible = boss.alive && isVisibleToRadiant(boss.x, boss.y);
+meshes.boss.visible = visible;
+if (visible) {
+const pos = to3D(boss.x, boss.y, boss.z);
+meshes.boss.position.lerp(pos, 0.35);
+meshes.boss.rotation.y = Math.sin(now * 0.002) * 0.3;
+update3DHpBar(meshes.boss.userData.hpBar, boss.hp, boss.maxHp);
+}
+}
+function syncRunesMeshes(now) {
+const activeSet = new Set(entities.runes);
+for (const [rune, mesh] of meshes.runes.entries()) {
+if (!activeSet.has(rune)) {
+scene.remove(mesh);
+meshes.runes.delete(rune);
+}
+}
+entities.runes.forEach(r => {
+let mesh = meshes.runes.get(r);
+if (!mesh) {
+mesh = new THREE.Mesh(
+new THREE.OctahedronGeometry(14, 0),
+new THREE.MeshStandardMaterial({
+color: r.color,
+emissive: r.color,
+emissiveIntensity: 0.7
+})
+);
+scene.add(mesh);
+meshes.runes.set(r, mesh);
+}
+mesh.visible = isVisibleToRadiant(r.x, r.y);
+const p = to3D(r.x, r.y, getElevation(r.x, r.y));
+mesh.position.set(p.x, p.y + 18 + Math.sin(now * 0.005) * 4, p.z);
+mesh.rotation.y += 0.04;
 });
 }

@@ -177,5 +177,30 @@ export const ITEMS = {
     id: 'octarine', tier: 3, tab: 'secret', category: 'magic', icon: '🐙', name: 'Октарин (Финал)',
     cost: 2050, desc: '+45 Урон, +450 MP, +14 Реген MP', stats: { dmg: 45, maxMp: 450, mpRegen: 14 },
     recipe: ['arcane_boots', 'kaya'], disassemblable: false, secretOnly: true
-  }
+  },
+    // ТРОФЕИ ЦАРЯ-ПЕЛЬМЕНЯ (РОШАНА)
+  aegis_smetana: {
+    id: 'aegis_smetana', tier: 4, tab: 'boss', category: 'artifact', icon: '🥟✨', name: 'Эгида Сметаны',
+    cost: 0, desc: 'Пассив: Мгновенно воскрешает на месте при смерти (исчезает через 5 мин)',
+    stats: {}, recipe: [], isConsumable: false
+  },
+  butter_cheese: {
+    id: 'butter_cheese', tier: 4, tab: 'boss', category: 'artifact', icon: '🧈', name: 'Кусок Сливочного Масла',
+    cost: 500, desc: 'Актив: Мгновенно восстанавливает 1200 HP и 800 MP',
+    stats: {}, recipe: [], isConsumable: true, initialCharges: 1, maxStack: 3, cd: 1,
+    active: { type: 'instant_both', hp: 1200, mp: 800, color: '#fde047', label: '+1200 HP / +800 MP' }
+  },
+  chili_shard: {
+    id: 'chili_shard', tier: 4, tab: 'boss', category: 'artifact', icon: '🌶️', name: 'Перчик Чили Аганима',
+    cost: 700, desc: 'Актив: Поглощается героем навсегда (+35 Урон, +300 HP, +20 Скор. атаки)',
+    stats: {}, recipe: [], isConsumable: true, initialCharges: 1, maxStack: 1, cd: 1,
+    active: { type: 'consume_perm_buff' }
+  },
+  glutton_orb: {
+    id: 'glutton_orb', tier: 4, tab: 'boss', category: 'artifact', icon: '🔮🔥', name: 'Сфера Обжоры (Refresher)',
+    cost: 800, desc: 'Актив: Мгновенно сбрасывает перезарядку всех способностей Q, W, E, D, R',
+    stats: {}, recipe: [], isConsumable: true, initialCharges: 1, maxStack: 1, cd: 1,
+    active: { type: 'refresh_skills' }
+  },
+
 };

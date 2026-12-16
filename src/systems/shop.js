@@ -92,12 +92,30 @@ export function recalcHeroStats() {
   }
 
   // Временные баффы от расходников и активных предметов
+    let dmgMult = 1;
+  hero.lifestealPct = 0;
+  hero.cdReductionPct = 0;
+
   hero.buffs.forEach(b => {
     if (b.hpRegen) hero.hpRegen += b.hpRegen;
     if (b.mpRegen) hero.mpRegen += b.mpRegen;
     if (b.speed) hero.speed += b.speed;
+    if (b.armor) hero.armor += b.armor;
+    if (b.atkSpeed) hero.atkSpeed += b.atkSpeed;
     if (b.reflectPct) hero.reflectPct = Math.max(hero.reflectPct, b.reflectPct);
+    if (b.dmgMult) dmgMult = Math.max(dmgMult, b.dmgMult);
+    if (b.lifesteal) hero.lifestealPct = Math.max(hero.lifestealPct, b.lifesteal);
+    if (b.cdRed) hero.cdReductionPct = Math.max(hero.cdReductionPct, b.cdRed);
   });
+
+  if (hero.chiliConsumed) {
+    hero.dmg += 35 * hero.chiliConsumed;
+    hero.maxHp += 300 * hero.chiliConsumed;
+    hero.atkSpeed += 20 * hero.chiliConsumed;
+  }
+
+  hero.dmg = Math.round(hero.dmg * dmgMult);
+
 
   if (hero.speedBoostTimer > 0 && hero.speedBoost) {
     hero.speed += hero.speedBoost;
@@ -245,7 +263,18 @@ export function useItem(slotIndex, cursorPt = null) {
     hero.ty = dest.y;
     spawnParticles(hero.x, hero.y, '#38bdf8', 16);
     showFloatingAlert(hero.x, hero.y - 25, 'ТЕЛЕПОРТ!');
+  } else if (act.type === 'consume_perm_buff') {
+    hero.chiliConsumed = (hero.chiliConsumed || 0) + 1;
+    hero.hp += 300;
+    spawnParticles(hero.x, hero.y, '#ef4444', 18);
+    showFloatingAlert(hero.x, hero.y - 28, 'ПЕРЧИК ПОГЛОЩЁН: +35 УРОН, +300 HP!');
+  } else if (act.type === 'refresh_skills') {
+    hero.cd = { q: 0, w: 0, r: 0 };
+    hero.extraCd = { e: 0, d: 0 };
+    spawnParticles(hero.x, hero.y, '#a855f7', 20);
+    showFloatingAlert(hero.x, hero.y - 28, 'СКИЛЛЫ ПЕРЕЗАРЯЖЕНЫ!');
   }
+
 
   slot.cd = item.cd || 0;
 

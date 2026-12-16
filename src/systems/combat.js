@@ -1,4 +1,4 @@
-import { state, hero, enemyHero, entities } from '../core/state.js';
+import { state, hero, enemyHero, boss, entities } from '../core/state.js';
 import { events } from '../core/eventBus.js';
 import { dist, getElevation } from './movement.js';
 
@@ -21,12 +21,15 @@ export function spawn3DEffect(type, x, y, color, radius = 100, duration = 0.6, t
 export function getAllDireUnits() {
   const res = [];
   if (enemyHero.deadTimer <= 0) res.push(enemyHero);
+  if (boss.alive && boss.hp > 0) res.push(boss);
   entities.creeps.forEach(c => { if (c.team === 'dire' && c.hp > 0) res.push(c); });
   entities.neutrals.forEach(n => { if (n.hp > 0) res.push(n); });
   return res;
 }
 
 export function rewardKill(unit) {
+  if (!unit || unit === boss) return;
+
   // Боевая экономика: крипы дают меньше золота (18-24), здания и герои — намного больше
   let goldGain = 20;
   if (unit.type === 'tower') goldGain = 400;
@@ -77,7 +80,7 @@ export function applySkillDamage(target, dmg, color) {
 
   if (target === enemyHero && enemyHero.hp <= 0) {
     rewardHeroKill();
-  } else if (target.hp <= 0 && !target.dead) {
+  } else if (target !== boss && target.hp <= 0 && !target.dead) {
     target.dead = true;
     rewardKill(target);
   }
@@ -94,8 +97,21 @@ export function dealAttack(attacker, target, dmg) {
 
   const armor = target.armor || 0;
   const reduction = Math.max(0.25, 1 - armor * 0.03);
-  const finalDmg = dmg * reduction;
+  let finalDmg = dmg * reduction;
+
+  // Поглощение урона Руной Щита
+  if (target === hero && hero.shieldHp > 0) {
+    const absorbed = Math.min(hero.shieldHp, finalDmg);
+    hero.shieldHp -= absorbed;
+    finalDmg -= absorbed;
+  }
+
   target.hp -= finalDmg;
+
+  // Вампиризм от Руны Ярости
+  if (attacker === hero && hero.lifestealPct > 0 && finalDmg > 0) {
+    hero.hp = Math.min(hero.maxHp, hero.hp + finalDmg * hero.lifestealPct);
+  }
 
   // Возврат урона от Обратки (Blade Mail)
   if (target === hero && hero.reflectPct > 0 && attacker && attacker.hp > 0) {
