@@ -4,6 +4,7 @@ import { ITEMS } from '../data/items.js';
 import {
   buyItem,
   sellItem,
+  useItem,
   canAffordItem,
   nearSecretShop,
   itemRequiresSecretShop
@@ -11,6 +12,14 @@ import {
 
 let selectedShopItemId = null;
 let quickBuyId = null;
+
+function formatKeyLabel(code) {
+  if (!code) return '';
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code === 'Space') return 'SPC';
+  return code;
+}
 
 export function initShopUI() {
   document.getElementById('shop-toggle')?.addEventListener('click', toggleShop);
@@ -21,9 +30,12 @@ export function initShopUI() {
   });
 
   document.querySelectorAll('.inv-slot').forEach(slot => {
+    const idx = Number(slot.dataset.slot);
+    slot.addEventListener('click', () => {
+      if (!Number.isNaN(idx)) useItem(idx);
+    });
     slot.addEventListener('contextmenu', e => {
       e.preventDefault();
-      const idx = Number(slot.dataset.slot);
       if (!Number.isNaN(idx)) sellItem(idx);
     });
   });
@@ -35,7 +47,10 @@ export function initShopUI() {
     renderInventory();
   });
   events.on('INVENTORY_UPDATED', renderInventory);
+  events.on('HOTKEYS_UPDATED', renderInventory);
   events.on('SHOP_NOTIFY', showShopNotification);
+
+  renderInventory();
 }
 
 export function toggleShop() {
@@ -70,6 +85,8 @@ export function renderShop() {
   if (!list) return;
   list.innerHTML = '';
 
+  const ownedIds = state.inventory.map(s => (s ? s.id : null));
+
   Object.values(ITEMS).filter(it => it.tab === state.shopTab).forEach(it => {
     const recipeText = (it.recipe && it.recipe.length > 0)
       ? `<div class="item-recipe">Сборка: ${it.recipe.map(id => ITEMS[id].icon + ' ' + ITEMS[id].name).join(' + ')}</div>`
@@ -87,7 +104,7 @@ export function renderShop() {
         <div class="item-name">${it.icon} ${it.name}</div>
         <div class="item-desc">${it.desc}</div>
         ${recipeText}
-        ${it.recipe && it.recipe.some(rid => !state.inventory.includes(rid)) ? '<div class="item-missing">Не все компоненты в инвентаре</div>' : ''}
+        ${it.recipe && it.recipe.some(rid => !ownedIds.includes(rid)) ? '<div class="item-missing">Не все компоненты в инвентаре</div>' : ''}
       </div>
       <span class="gold-price" style="color:${canBuy ? '#4ade80' : '#f87171'}">${afford.finalCost} 💰</span>
       ${requiresSecret && !near ? '<div style="color:#ff4444; font-size:10px; margin-top:2px;">Требуется Секретный торговец!</div>' : ''}
@@ -119,6 +136,7 @@ function renderSelectedShopItem(id, panel) {
   const near = nearSecretShop();
   const requiresSecret = itemRequiresSecretShop(item);
   const canBuy = afford.affordable && (!requiresSecret || near);
+  const ownedIds = state.inventory.map(s => (s ? s.id : null));
 
   const s = item.stats || {};
   let statsHtml = '';
@@ -136,7 +154,7 @@ function renderSelectedShopItem(id, panel) {
     componentsHtml = '<div style="margin-top:8px;"><strong style="font-size:11px; color:#facc15">Компоненты:</strong> ';
     item.recipe.forEach(reqId => {
       const req = ITEMS[reqId];
-      const has = state.inventory.includes(reqId);
+      const has = ownedIds.includes(reqId);
       componentsHtml += `<span class="recipe-icon ${has ? 'has' : 'missing'}" data-req-id="${reqId}" title="${req.name}">${req.icon}</span> `;
     });
     componentsHtml += '</div>';
@@ -177,11 +195,34 @@ function renderSelectedShopItem(id, panel) {
 
 export function renderInventory() {
   for (let i = 0; i < 6; i++) {
-    const slot = document.getElementById(`inv-${i}`);
-    if (!slot) continue;
-    const id = state.inventory[i];
-    slot.textContent = id && ITEMS[id] ? ITEMS[id].icon : '';
-    slot.title = id && ITEMS[id] ? `${ITEMS[id].name} (${ITEMS[id].desc}) — ПКМ продать` : 'Пустой слот';
+    const slotEl = document.getElementById(`inv-${i}`);
+    if (!slotEl) continue;
+
+    const slot = state.inventory[i];
+    const item = slot ? ITEMS[slot.id] : null;
+    const keyLabel = formatKeyLabel(state.hotkeys[`item_${i}`]);
+
+    slotEl.style.position = 'relative';
+
+    if (item) {
+      const countBadge = (item.isConsumable && slot.count > 1)
+        ? `<span style="position:absolute; bottom:1px; right:3px; font-size:10px; font-weight:bold; color:#4ade80; text-shadow:1px 1px 1px #000;">${slot.count}</span>`
+        : '';
+      const cdOverlay = (slot.cd > 0)
+        ? `<div style="position:absolute; inset:0; background:rgba(0,0,0,0.72); color:#facc15; font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center; border-radius:4px;">${slot.cd.toFixed(1)}</div>`
+        : '';
+
+      slotEl.innerHTML = `
+        <span style="position:absolute; top:1px; left:3px; font-size:9px; color:#94a3b8; font-weight:bold;">${keyLabel}</span>
+        <span>${item.icon}</span>
+        ${countBadge}
+        ${cdOverlay}
+      `;
+      slotEl.title = `${item.name} [${keyLabel}] (${item.desc}) — ЛКМ использовать, ПКМ продать`;
+    } else {
+      slotEl.innerHTML = `<span style="position:absolute; top:1px; left:3px; font-size:9px; color:#64748b;">${keyLabel}</span>`;
+      slotEl.title = `Пустой слот [${keyLabel}]`;
+    }
   }
 }
 

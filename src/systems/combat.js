@@ -27,10 +27,40 @@ export function getAllDireUnits() {
 }
 
 export function rewardKill(unit) {
-  state.gold += unit.bounty || 42;
-  if (!unit.isNeutral) state.kills++;
-  hero.xp += unit.xp || 35;
+  // Боевая экономика: крипы дают меньше золота (18-24), здания и герои — намного больше
+  let goldGain = 20;
+  if (unit.type === 'tower') goldGain = 400;
+  else if (unit.type === 'barracks') goldGain = 600;
+  else if (unit.isNeutral) goldGain = Math.round((unit.bounty || 30) * 0.7);
+  else goldGain = Math.round((unit.bounty || 36) * 0.55);
 
+  state.gold += goldGain;
+  if (!unit.isNeutral && unit.type !== 'tower' && unit.type !== 'barracks') {
+    state.kills++;
+  }
+  showFloatingAlert(unit.x, unit.y - 20, `+${goldGain} 💰`);
+
+  hero.xp += unit.xp || 40;
+  if (hero.xp >= hero.lvl * 100) {
+    hero.xp = 0;
+    hero.lvl++;
+    hero.statPoints = (hero.statPoints || 0) + 1;
+    events.emit('HERO_LEVEL_UP');
+    hero.hp = hero.maxHp;
+    hero.mp = hero.maxMp;
+  }
+}
+
+function rewardHeroKill() {
+  enemyHero.deadTimer = 8 + Math.min(18, enemyHero.lvl);
+  const streakBonus = (state.enemyStreak || 0) * 90;
+  const killGold = 320 + enemyHero.lvl * 45 + streakBonus;
+  state.enemyStreak = 0;
+  state.gold += killGold;
+  state.kills++;
+  showFloatingAlert(enemyHero.x, enemyHero.y - 25, `УБИЙСТВО! +${killGold} 💰`);
+
+  hero.xp += 120 + enemyHero.lvl * 30;
   if (hero.xp >= hero.lvl * 100) {
     hero.xp = 0;
     hero.lvl++;
@@ -46,9 +76,7 @@ export function applySkillDamage(target, dmg, color) {
   spawnParticles(target.x, target.y, color, 10);
 
   if (target === enemyHero && enemyHero.hp <= 0) {
-    enemyHero.deadTimer = 8;
-    state.gold += 220;
-    state.kills++;
+    rewardHeroKill();
   } else if (target.hp <= 0 && !target.dead) {
     target.dead = true;
     rewardKill(target);
@@ -66,7 +94,19 @@ export function dealAttack(attacker, target, dmg) {
 
   const armor = target.armor || 0;
   const reduction = Math.max(0.25, 1 - armor * 0.03);
-  target.hp -= dmg * reduction;
+  const finalDmg = dmg * reduction;
+  target.hp -= finalDmg;
+
+  // Возврат урона от Обратки (Blade Mail)
+  if (target === hero && hero.reflectPct > 0 && attacker && attacker.hp > 0) {
+    attacker.hp -= finalDmg * hero.reflectPct;
+    spawnParticles(attacker.x, attacker.y, '#ef4444', 5);
+  }
+
+  if (target === enemyHero && enemyHero.hp <= 0) {
+    rewardHeroKill();
+  }
+
   return true;
 }
 

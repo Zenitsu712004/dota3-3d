@@ -1,12 +1,41 @@
 import { WORLD, CAM_PAD, FOUNTAINS } from './config.js';
 
+export const DEFAULT_HOTKEYS = {
+  skill_q: 'KeyQ',
+  skill_w: 'KeyW',
+  skill_e: 'KeyE',
+  skill_d: 'KeyD',
+  skill_r: 'KeyR',
+  item_0: 'KeyZ',
+  item_1: 'KeyX',
+  item_2: 'KeyC',
+  item_3: 'KeyV',
+  item_4: 'KeyB',
+  item_5: 'KeyN',
+  shop: 'F4',
+  quick_buy: 'KeyG',
+  fullscreen: 'KeyF',
+  center_cam: 'Space'
+};
+
+function loadHotkeys() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('dota3_hotkeys'));
+    return { ...DEFAULT_HOTKEYS, ...(saved || {}) };
+  } catch {
+    return { ...DEFAULT_HOTKEYS };
+  }
+}
+
 export const state = {
   started: false,
   over: false,
   time: 0,
-  gold: 600,
+  gold: 700,
+  passiveGoldAccum: 0,
   kills: 0,
   deaths: 0,
+  enemyStreak: 0,
   waveTimer: 2,
   campRespawnTimer: 55,
   camSpeed: 650,
@@ -15,8 +44,11 @@ export const state = {
   effects: [],
   hooks: [],
   misses: [],
-  inventory: [],
-  shopTab: 'basic',
+  // 6 слотов: null или { id: string, count: number, cd: number }
+  inventory: [null, null, null, null, null, null],
+  shopTab: 'consumables',
+  hotkeys: loadHotkeys(),
+  rebindingAction: null,
   camX: -CAM_PAD,
   camY: WORLD - window.innerHeight + CAM_PAD,
   selectedHero: 'pelmen',
@@ -56,7 +88,9 @@ export const hero = {
   rotTimer: 0,
   castAnimTimer: 0,
   speedBoost: 0,
-  speedBoostTimer: 0
+  speedBoostTimer: 0,
+  armletActive: false,
+  buffs: [] // { id, hpRegen, mpRegen, speed, reflectPct, timer }
 };
 
 export const enemyHero = {

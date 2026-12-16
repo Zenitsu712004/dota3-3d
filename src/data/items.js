@@ -1,4 +1,64 @@
 export const ITEMS = {
+  // ТИР 0: Расходники и стартовые дешёвые статы
+  tango: {
+    id: 'tango', tier: 0, tab: 'consumables', category: 'artifact', icon: '🌿', name: 'Пельменный Отвар (Tango)',
+    cost: 90, desc: 'Актив: +12 Реген HP на 12 сек (3 заряда)', stats: {}, recipe: [],
+    isConsumable: true, initialCharges: 3, maxStack: 6, cd: 1,
+    active: { type: 'buff', hpRegen: 12, duration: 12, color: '#4ade80', label: '+12 HP/с' }
+  },
+  salve: {
+    id: 'salve', tier: 0, tab: 'consumables', category: 'artifact', icon: '🧪', name: 'Целебный Рассол (Salve)',
+    cost: 110, desc: 'Актив: +35 Реген HP на 8 сек (280 HP)', stats: {}, recipe: [],
+    isConsumable: true, initialCharges: 1, maxStack: 5, cd: 2,
+    active: { type: 'buff', hpRegen: 35, duration: 8, color: '#22c55e', label: '+35 HP/с' }
+  },
+  clarity: {
+    id: 'clarity', tier: 0, tab: 'consumables', category: 'magic', icon: '💧', name: 'Энергетик (Clarity)',
+    cost: 60, desc: 'Актив: +18 Реген MP на 12 сек (216 MP)', stats: {}, recipe: [],
+    isConsumable: true, initialCharges: 1, maxStack: 5, cd: 2,
+    active: { type: 'buff', mpRegen: 18, duration: 12, color: '#38bdf8', label: '+18 MP/с' }
+  },
+  mango: {
+    id: 'mango', tier: 0, tab: 'consumables', category: 'magic', icon: '🥭', name: 'Сладкий Сыр (Mango)',
+    cost: 75, desc: '+1.5 Реген HP. Актив: +110 MP мгновенно', stats: { hpRegen: 1.5 }, recipe: [],
+    isConsumable: true, initialCharges: 1, maxStack: 4, cd: 1,
+    active: { type: 'instant_mp', amount: 110, color: '#facc15', label: '+110 MP' }
+  },
+  tp_scroll: {
+    id: 'tp_scroll', tier: 0, tab: 'consumables', category: 'artifact', icon: '📜', name: 'Свиток Телепорта (TP)',
+    cost: 100, desc: 'Актив: Телепорт к фонтану или живой вышке (КД 45с)', stats: {}, recipe: [],
+    isConsumable: true, initialCharges: 1, maxStack: 5, cd: 45,
+    active: { type: 'teleport' }
+  },
+  branch: {
+    id: 'branch', tier: 0, tab: 'consumables', category: 'artifact', icon: '🌱', name: 'Железная Ветка',
+    cost: 50, desc: '+2 Урон, +25 HP, +25 MP', stats: { dmg: 2, maxHp: 25, maxMp: 25 },
+    recipe: [], disassemblable: false, secretOnly: false
+  },
+  circlet: {
+    id: 'circlet', tier: 0, tab: 'consumables', category: 'artifact', icon: '👑', name: 'Венец Статов (Circlet)',
+    cost: 150, desc: '+4 Урон, +55 HP, +55 MP', stats: { dmg: 4, maxHp: 55, maxMp: 55 },
+    recipe: [], disassemblable: false, secretOnly: false
+  },
+  bracer: {
+    id: 'bracer', tier: 0, tab: 'consumables', category: 'armor', icon: '🦾', name: 'Наручи Бойца (Bracer)',
+    cost: 420, desc: '+140 HP, +3 Реген HP, +6 Урон (x2 после 25 мин)',
+    stats: { maxHp: 140, hpRegen: 3, dmg: 6 }, doubleAfter25: true,
+    recipe: ['circlet', 'branch'], disassemblable: false, secretOnly: false
+  },
+  wraith_band: {
+    id: 'wraith_band', tier: 0, tab: 'consumables', category: 'weapon', icon: '🎭', name: 'Маска Призрака (Wraith Band)',
+    cost: 420, desc: '+3 Броня, +14 Скор. атаки, +7 Урон, +60 HP (x2 после 25 мин)',
+    stats: { armor: 3, atkSpeed: 14, dmg: 7, maxHp: 60 }, doubleAfter25: true,
+    recipe: ['circlet', 'branch'], disassemblable: false, secretOnly: false
+  },
+  null_talisman: {
+    id: 'null_talisman', tier: 0, tab: 'consumables', category: 'magic', icon: '🧿', name: 'Нуль-Талисман',
+    cost: 420, desc: '+140 MP, +3.5 Реген MP, +8 Урон (x2 после 25 мин)',
+    stats: { maxMp: 140, mpRegen: 3.5, dmg: 8 }, doubleAfter25: true,
+    recipe: ['circlet', 'branch'], disassemblable: false, secretOnly: false
+  },
+
   // ТИР 1: Базовые компоненты
   boots: {
     id: 'boots', tier: 1, tab: 'basic', category: 'armor', icon: '👢', name: 'Сапоги-Скороходы',
@@ -33,10 +93,12 @@ export const ITEMS = {
     cost: 800, desc: '+24 Урон', stats: { dmg: 24 }, recipe: [], disassemblable: false, secretOnly: false
   },
 
-  // ТИР 2: Собираемые и РАЗБИРАЕМЫЕ
+  // ТИР 2: Собираемые и АКТИВНЫЕ
   phase_boots: {
     id: 'phase_boots', tier: 2, tab: 'upgrade', category: 'armor', icon: '🥾', name: 'Фазовые Сапоги',
-    cost: 1450, desc: '+60 Скорость, +18 Урон, +6 Броня', stats: { speed: 60, dmg: 18, armor: 6 },
+    cost: 1450, desc: '+60 Скорость, +18 Урон, +6 Броня. Актив: +110 Скорость на 3с',
+    stats: { speed: 60, dmg: 18, armor: 6 }, cd: 8,
+    active: { type: 'buff', speed: 110, duration: 3, color: '#a855f7', label: 'ФАЗА!' },
     recipe: ['boots', 'blades', 'chainmail'], disassemblable: true, secretOnly: false
   },
   pt_boots: {
@@ -46,7 +108,9 @@ export const ITEMS = {
   },
   arcane_boots: {
     id: 'arcane_boots', tier: 2, tab: 'upgrade', category: 'magic', icon: '🥿', name: 'Мана-Тапки',
-    cost: 950, desc: '+55 Скорость, +280 MP, +6 Реген MP', stats: { speed: 55, maxMp: 280, mpRegen: 6 },
+    cost: 950, desc: '+55 Скорость, +280 MP, +6 Реген MP. Актив: +175 MP',
+    stats: { speed: 55, maxMp: 280, mpRegen: 6 }, cd: 20,
+    active: { type: 'instant_mp', amount: 175, color: '#38bdf8', label: '+175 MP' },
     recipe: ['boots', 'void_stone'], disassemblable: true, secretOnly: false
   },
   pers: {
@@ -56,7 +120,9 @@ export const ITEMS = {
   },
   blademail: {
     id: 'blademail', tier: 2, tab: 'upgrade', category: 'armor', icon: '🦔', name: 'Обратка (Blade Mail)',
-    cost: 1000, desc: '+18 Урон, +7 Броня', stats: { dmg: 18, armor: 7 },
+    cost: 1000, desc: '+18 Урон, +7 Броня. Актив: Возврат 70% урона на 4.5с',
+    stats: { dmg: 18, armor: 7 }, cd: 16,
+    active: { type: 'buff', reflectPct: 0.7, duration: 4.5, color: '#ef4444', label: 'ОБРАТКА!' },
     recipe: ['blades', 'chainmail'], disassemblable: true, secretOnly: false
   },
   kaya: {
@@ -71,14 +137,18 @@ export const ITEMS = {
   },
   armlet: {
     id: 'armlet', tier: 2, tab: 'upgrade', category: 'weapon', icon: '🦾', name: 'Армлет Мордиггиана',
-    cost: 1500, desc: '+28 Урон, +7 Броня, +25 Скор. атаки', stats: { dmg: 28, armor: 7, atkSpeed: 25 },
+    cost: 1500, desc: '+28 Урон, +7 Броня, +25 Скор. атаки. Актив: Вкл/Выкл +25 Урон, +250 HP (-25 HP/с)',
+    stats: { dmg: 28, armor: 7, atkSpeed: 25 }, cd: 1,
+    active: { type: 'toggle_armlet' },
     recipe: ['blades', 'chainmail', 'gloves'], disassemblable: true, secretOnly: false
   },
 
   // ТИР 3: Конечные артефакты (Потайная лавка)
   bloodstone: {
     id: 'bloodstone', tier: 3, tab: 'secret', category: 'magic', icon: '🩸', name: 'Бладстоун (Финал)',
-    cost: 2100, desc: '+450 HP, +500 MP, +15 Реген HP/MP', stats: { maxHp: 450, maxMp: 500, hpRegen: 15, mpRegen: 15 },
+    cost: 2100, desc: '+450 HP, +500 MP, +15 Реген HP/MP. Актив: +350 HP/MP',
+    stats: { maxHp: 450, maxMp: 500, hpRegen: 15, mpRegen: 15 }, cd: 25,
+    active: { type: 'instant_both', hp: 350, mp: 350, color: '#f43f5e', label: '+350 HP/MP' },
     recipe: ['pers', 'kaya'], disassemblable: false, secretOnly: true
   },
   daedalus: {
@@ -98,7 +168,9 @@ export const ITEMS = {
   },
   travels: {
     id: 'travels', tier: 3, tab: 'secret', category: 'artifact', icon: '🪽', name: 'Тревела (Финал)',
-    cost: 2450, desc: '+100 Скорость, +25 Урон, +250 HP/MP', stats: { speed: 100, dmg: 25, maxHp: 250, maxMp: 250 },
+    cost: 2450, desc: '+100 Скорость, +25 Урон, +250 HP/MP. Актив: Телепорт (КД 25с)',
+    stats: { speed: 100, dmg: 25, maxHp: 250, maxMp: 250 }, cd: 25,
+    active: { type: 'teleport' },
     recipe: ['phase_boots', 'pers'], disassemblable: false, secretOnly: true
   },
   octarine: {
